@@ -474,6 +474,24 @@ make lint
 See [CONTRIBUTING.md](CONTRIBUTING.md) for full setup, project structure, and the branch and
 release flow.
 
+### When the API changes
+
+Nothing updates the CLI automatically when the Seli Public API changes. The **`seli-api-sync`**
+agent skill ([`.agents/skills/seli-api-sync/`](.agents/skills/seli-api-sync/)) is the process for
+it. In Claude Code:
+
+```
+/seli-api-sync the API now has delivery endpoints; bring the CLI up to date
+```
+
+It refreshes [`api/openapi.json`](api/openapi.json) with `make update-spec` and commits that on its
+own. The coverage guards in `cmd/` then list what the CLI does not wrap yet, and it **stops to agree
+the scope with you**. Each gap goes into this work, into
+[`docs/api-coverage-gaps.md`](docs/api-coverage-gaps.md), or into a guard exemption with a reason.
+After that it builds the commands through `api-command-builder` and syncs the shipped skill through
+`seli-api-skill-maintainer`. Last, it checks the result against a live server with
+`make verify-api`, releases, and upgrades the host the agent runs on.
+
 ### Adding API commands
 
 New command groups are built with the **`api-command-builder`** agent skill
