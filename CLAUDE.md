@@ -31,6 +31,10 @@ The same goes for **contact addresses**: the Seli domain will change, so no emai
 
 The primary consumer of this CLI is an AI agent that reads **stdout** and routinely forgets its instruction skill. Settled principle: **truth must be salient on stdout** — totals, the resolved tenant, deleted state, partial/incomplete results, and missing-ID reconciliation are printed where the agent actually looks (on stdout, in the JSON document itself — salient `data`/`meta`/`error` fields), never only on stderr, in an exit code, or in documentation. When changing any command's output, ask: *if an agent read only stdout, could it reach a confidently wrong conclusion?* If yes, fix the output, not the manual.
 
+## When the API changes
+
+When the Seli Public API gains or changes an endpoint, use the **`seli-api-sync`** skill (`.agents/skills/seli-api-sync/`). It runs the whole loop: `make update-spec` committed on its own, the coverage guards in `cmd/` as the drift inventory, a stop to agree the scope with the owner, `api-command-builder` for the commands, `seli-api-skill-maintainer` for the shipped skill, `make verify-api`, release, and rollout to the agent's host. Nothing updates the CLI automatically; this skill is the process.
+
 ## Adding commands
 
 New commands go through the **`api-command-builder`** skill (`.agents/skills/api-command-builder/`): it drives the work from `api/openapi.json`, writes a numbered plan in `docs/plans/`, stops for approval, then implements. Do not hand-wire an endpoint outside that flow.

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `seli-api-sync` developer skill (`.agents/skills/seli-api-sync/`): the process for bringing the
+  CLI in step with a changed Seli Public API. It refreshes the spec, uses the coverage guards as
+  the drift inventory, and stops to agree the scope. It builds through `api-command-builder`,
+  syncs the shipped skill through `seli-api-skill-maintainer`, then verifies against a live
+  server, releases, and rolls out to the agent's host. Adapted from Capigo's `capigo-api-sync`.
+
 ## [0.1.3] — 2026-11-18
 
 ### Changed
