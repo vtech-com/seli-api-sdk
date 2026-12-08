@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-08
+
 ### Added
 
 - Commands for every operation in the 2026-12-07 API spec (plan 003):
