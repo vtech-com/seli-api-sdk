@@ -1,0 +1,230 @@
+package cmd
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Command-level tests for the plan 003 command groups: each runs the real
+// command in a child process against a fake API and checks what went on the
+// wire and what came out on stdout.
+
+const (
+	uuidA = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+	uuidB = "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+	uuidC = "c3d4e5f6-a7b8-9012-cdef-123456789012"
+)
+
+const (
+	roleBody    = `{"data":{"id":"` + uuidA + `","name":"Store Manager","description":null,"status":"active","createdAt":"x","capabilities":[]}}`
+	grantBody   = `{"data":{"id":"` + uuidA + `","membershipId":"` + uuidB + `","roleId":"` + uuidC + `","storeId":null,"createdAt":"x"}}`
+	postingBody = `{"data":{"id":"` + uuidA + `","storeId":"` + uuidA + `","membershipId":"` + uuidB + `","status":"active","createdAt":"x"}}`
+	linkBody    = `{"data":{"url":"https://files.example.test/x.pdf","expiresAt":"2026-12-01T09:35:00.000Z"}}`
+	pagedList   = `{"data":[%s],"meta":{"pagination":{"page":1,"pageSize":20,"total":1,"totalPages":1}}}`
+)
+
+func reply(body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	}
+}
+
+// TestNewCommands_SendTheSpecRequest runs one call per new command and checks
+// method, path, query, body, tenant header, and meta.
+func TestNewCommands_SendTheSpecRequest(t *testing.T) {
+	t.Parallel()
+	list := func(item string) string { return strings.Replace(pagedList, "%s", item, 1) }
+
+	tests := []struct {
+		name         string
+		args         []string
+		reply        string
+		method, path string
+		query, body  string // body "" means none sent
+		action       string // expected meta.action ("" = absent)
+	}{
+		{"capabilities list", []string{"capabilities", "list"}, `{"data":[]}`, "GET", "/api/capabilities", "", "", ""},
+		{"members permissions me", []string{"members", "permissions", "me"}, `{"data":{"tenantWide":[],"byStore":[],"effectiveCapabilities":null}}`, "GET", "/api/members/me/permissions", "", "", ""},
+		{"roles list", []string{"roles", "list", "--status", "inactive"}, list(roleBody[8 : len(roleBody)-1]), "GET", "/api/roles", "page=1&pageSize=20&status=inactive", "", ""},
+		{"roles get", []string{"roles", "get", uuidA}, roleBody, "GET", "/api/roles/" + uuidA, "", "", ""},
+		{"roles create", []string{"roles", "create", "--name", "Store Manager"}, roleBody, "POST", "/api/roles", "", `{"name":"Store Manager"}`, "created"},
+		{"roles update clears description", []string{"roles", "update", uuidA, "--description", "", "--name", "X"}, roleBody, "PATCH", "/api/roles/" + uuidA, "", `{"description":null,"name":"X"}`, "updated"},
+		{"role-assignments create store", []string{"role-assignments", "create", "--membership-id", uuidB, "--role-id", uuidC, "--store-id", uuidA}, grantBody, "POST", "/api/role-assignments", "", `{"membershipId":"` + uuidB + `","roleId":"` + uuidC + `","storeId":"` + uuidA + `"}`, "created"},
+		{"role-assignments delete", []string{"role-assignments", "delete", uuidA, "--yes"}, grantBody, "DELETE", "/api/role-assignments/" + uuidA, "", "", "deleted"},
+		{"stores list", []string{"stores", "list"}, list(`{"id":"` + uuidA + `","code":"S01","name":"Main","status":"active"}`), "GET", "/api/stores", "page=1&pageSize=20", "", ""},
+		{"stores members add", []string{"stores", "members", "add", uuidA, "--membership-id", uuidB, "--role-id", uuidC, "--role-id", uuidA}, `{"data":{"id":"x","storeId":"x","membershipId":"x","status":"active","createdAt":"x","roleAssignments":[]}}`, "POST", "/api/stores/" + uuidA + "/members", "", `{"membershipId":"` + uuidB + `","roleIds":["` + uuidC + `","` + uuidA + `"]}`, "created"},
+		{"stores members update", []string{"stores", "members", "update", uuidA, uuidB, "--status", "suspended"}, postingBody, "PATCH", "/api/stores/" + uuidA + "/members/" + uuidB, "", `{"status":"suspended"}`, "updated"},
+		{"stores members remove", []string{"stores", "members", "remove", uuidA, uuidB, "--yes"}, postingBody, "DELETE", "/api/stores/" + uuidA + "/members/" + uuidB, "", "", "deleted"},
+		{"orders list filters", []string{"orders", "list", "--status", "confirmed", "--status", "on_hold", "--store-id", uuidA, "--created-from", "2026-11-01", "--created-to", "2026-11-30", "--search", "OR1"}, list(""), "GET", "/api/orders", "createdFrom=2026-11-01&createdTo=2026-11-30&page=1&pageSize=20&q=OR1&status=confirmed&status=on_hold&storeId=" + uuidA, "", ""},
+		{"orders get", []string{"orders", "get", "OR1042"}, `{"data":{"id":"x","code":"OR1042","status":"confirmed","channel":"counter","goodsFlow":"pass_through","storeId":"s","currencyCode":"VND","note":null,"createdAt":"x","updatedAt":"x","confirmedAt":null,"completedAt":null,"cancelledAt":null,"cancelledReason":null,"customer":{},"destination":{},"payment":{},"lines":[],"money":{}}}`, "GET", "/api/orders/OR1042", "", "", ""},
+		{"delivery get", []string{"delivery", "get", "WB-1024"}, `{"data":{"id":"x","code":"WB-1024","orderCode":"OR1","outboundId":null,"direction":"outbound","type":"delivery","status":"x","feePayer":null,"codAmount":null,"declaredValue":null,"estimatedFee":null,"currencyCode":"VND","note":null,"sender":{"name":null,"phone":null,"address":null},"recipient":{"name":null,"phone":null,"address":null},"createdAt":"x","updatedAt":"x"}}`, "GET", "/api/delivery/WB-1024", "", "", ""},
+		{"delivery label bare", []string{"delivery", "label", "WB-1024"}, linkBody, "POST", "/api/delivery/WB-1024/label/100x150", "", "", ""},
+		{"delivery label fields", []string{"delivery", "label", "WB-1024", "--extra-field", "Kiện=1/3", "--extra-field", "Note=a=b", "--qr-value", "https://wms.example.test/t"}, linkBody, "POST", "/api/delivery/WB-1024/label/100x150", "", `{"extraFields":[{"label":"Kiện","value":"1/3"},{"label":"Note","value":"a=b"}],"qrValue":"https://wms.example.test/t"}`, ""},
+		{"delivery slip", []string{"delivery", "slip", "WB-1024", "--extra-field", "Kiện=1/3"}, linkBody, "POST", "/api/delivery/WB-1024/slip/a4", "", `{"extraFields":[{"label":"Kiện","value":"1/3"}]}`, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			api := newFakeAPI(t, reply(tt.reply))
+			res := cliRun(t, "", okEnv(api), append(tt.args, "--tenant", "acme")...)
+			if res.exit != 0 {
+				t.Fatalf("exit %d\nstdout: %s\nstderr: %s", res.exit, res.stdout, res.stderr)
+			}
+			reqs := api.requests()
+			if len(reqs) != 1 {
+				t.Fatalf("requests = %d, want 1", len(reqs))
+			}
+			r := reqs[0]
+			if r.method != tt.method || r.path != tt.path || r.rawQuery != tt.query {
+				t.Errorf("sent %s %s?%s, want %s %s?%s", r.method, r.path, r.rawQuery, tt.method, tt.path, tt.query)
+			}
+			if r.header.Get("X-Tenant-Code") != "acme" {
+				t.Errorf("X-Tenant-Code = %q", r.header.Get("X-Tenant-Code"))
+			}
+			if r.body != tt.body {
+				t.Errorf("body = %q, want %q", r.body, tt.body)
+			}
+			meta := obj(t, res.doc(t), "meta")
+			if meta["tenant"] != "acme" {
+				t.Errorf("meta.tenant = %v", meta["tenant"])
+			}
+			if got, _ := meta["action"].(string); got != tt.action {
+				t.Errorf("meta.action = %q, want %q", got, tt.action)
+			}
+		})
+	}
+}
+
+// Each of these is refused locally: exit 5, the named code, and no request.
+func TestNewCommands_LocalRefusalsSendNothing(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		args []string
+		code string
+	}{
+		{"role-assignments delete without --yes", []string{"role-assignments", "delete", uuidA}, "CONFIRMATION_REQUIRED"},
+		{"stores members remove without --yes", []string{"stores", "members", "remove", uuidA, uuidB}, "CONFIRMATION_REQUIRED"},
+		{"set-capabilities without --yes", []string{"roles", "set-capabilities", uuidA, "--from-json", "-"}, "CONFIRMATION_REQUIRED"},
+		{"set-capabilities without --from-json", []string{"roles", "set-capabilities", uuidA, "--yes"}, "VALIDATION_ERROR"},
+		{"roles get bad id", []string{"roles", "get", "nope"}, "INVALID_ID"},
+		{"permissions bad id", []string{"members", "permissions", "nope"}, "INVALID_ID"},
+		{"role-assignments create bad role", []string{"role-assignments", "create", "--membership-id", uuidB, "--role-id", "x"}, "INVALID_ID"},
+		{"stores members add bad role", []string{"stores", "members", "add", uuidA, "--membership-id", uuidB, "--role-id", "x"}, "INVALID_ID"},
+		{"orders list bad store", []string{"orders", "list", "--store-id", "x"}, "INVALID_ID"},
+		{"roles update with nothing", []string{"roles", "update", uuidA}, "VALIDATION_ERROR"},
+		{"roles update bad status", []string{"roles", "update", uuidA, "--status", "on"}, "VALIDATION_ERROR"},
+		{"stores members update bad status", []string{"stores", "members", "update", uuidA, uuidB, "--status", "inactive"}, "VALIDATION_ERROR"},
+		{"extra field without =", []string{"delivery", "slip", "WB-1", "--extra-field", "nolabel"}, "VALIDATION_ERROR"},
+		{"roles list page 0", []string{"roles", "list", "--page", "0"}, "VALIDATION_ERROR"},
+		{"roles create without --name", []string{"roles", "create"}, "VALIDATION_ERROR"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			api := newFakeAPI(t, reply(`{"data":{}}`))
+			res := cliRun(t, "", okEnv(api), append(tt.args, "--tenant", "acme")...)
+			if res.exit != 5 {
+				t.Errorf("exit = %d, want 5\nstdout: %s", res.exit, res.stdout)
+			}
+			if n := len(api.requests()); n != 0 {
+				t.Errorf("%d requests sent, want none", n)
+			}
+			if e := obj(t, res.doc(t), "error"); e["code"] != tt.code {
+				t.Errorf("error.code = %v, want %s", e["code"], tt.code)
+			}
+		})
+	}
+}
+
+func TestNewCommands_RequireATenant(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{
+		{"capabilities", "list"}, {"roles", "list"}, {"stores", "list"}, {"orders", "get", "OR1"},
+		{"delivery", "get", "WB-1"}, {"role-assignments", "delete", uuidA, "--yes"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			t.Parallel()
+			api := newFakeAPI(t, reply(`{"data":{}}`))
+			res := cliRun(t, "", okEnv(api), args...)
+			if res.exit != 5 || len(api.requests()) != 0 {
+				t.Errorf("exit = %d, requests = %d; want 5 and none", res.exit, len(api.requests()))
+			}
+		})
+	}
+}
+
+func TestRolesSetCapabilities_SendsTheFileVerbatim(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	file := filepath.Join(dir, "caps.json")
+	doc := `{
+  "capabilities": [ { "key": "iam:members:view", "recordRange": "all" } ]
+}`
+	if err := os.WriteFile(file, []byte(doc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	api := newFakeAPI(t, reply(roleBody))
+	res := cliRun(t, "", okEnv(api), "roles", "set-capabilities", uuidA, "--from-json", file, "--yes", "--tenant", "acme")
+	if res.exit != 0 {
+		t.Fatalf("exit %d: %s", res.exit, res.stdout)
+	}
+	r := api.requests()[0]
+	if r.method != "PUT" || r.path != "/api/roles/"+uuidA+"/capabilities" {
+		t.Errorf("sent %s %s", r.method, r.path)
+	}
+	if want := `{"capabilities":[{"key":"iam:members:view","recordRange":"all"}]}`; r.body != want {
+		t.Errorf("body = %s, want %s", r.body, want)
+	}
+	if obj(t, res.doc(t), "meta")["action"] != "replaced" {
+		t.Errorf("meta.action is not replaced: %s", res.stdout)
+	}
+
+	// A document without a capabilities array is refused before sending.
+	bad := filepath.Join(dir, "bad.json")
+	_ = os.WriteFile(bad, []byte(`{"caps":[]}`), 0o600)
+	api2 := newFakeAPI(t, reply(roleBody))
+	res = cliRun(t, "", okEnv(api2), "roles", "set-capabilities", uuidA, "--from-json", bad, "--yes", "--tenant", "acme")
+	if res.exit != 5 || len(api2.requests()) != 0 {
+		t.Errorf("exit = %d, requests = %d; want 5 and none", res.exit, len(api2.requests()))
+	}
+}
+
+// A refused write reports the server's answer and its exit code.
+func TestRoleAssignmentsCreate_ConflictExitsEight(t *testing.T) {
+	t.Parallel()
+	api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"error":{"code":"E0409_CONFLICT","message":"grant exists"}}`))
+	})
+	res := cliRun(t, "", okEnv(api), "role-assignments", "create", "--membership-id", uuidB, "--role-id", uuidC, "--tenant", "acme")
+	if res.exit != 8 {
+		t.Errorf("exit = %d, want 8", res.exit)
+	}
+	if e := obj(t, res.doc(t), "error"); e["code"] != "E0409_CONFLICT" {
+		t.Errorf("error = %v", e)
+	}
+}
+
+func TestOrdersListAll_FetchesEveryPage(t *testing.T) {
+	t.Parallel()
+	api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Query().Get("page")
+		_, _ = w.Write([]byte(`{"data":[{"id":"` + p + `"}],"meta":{"pagination":{"page":` + p + `,"pageSize":100,"total":2,"totalPages":2}}}`))
+	})
+	res := cliRun(t, "", okEnv(api), "orders", "list", "--all", "--tenant", "acme")
+	if res.exit != 0 {
+		t.Fatalf("exit %d: %s", res.exit, res.stdout)
+	}
+	reqs := api.requests()
+	if len(reqs) != 2 || !strings.Contains(reqs[0].rawQuery, "pageSize=100") {
+		t.Errorf("requests = %v", reqs)
+	}
+	if data, _ := res.doc(t)["data"].([]any); len(data) != 2 {
+		t.Errorf("data = %v", data)
+	}
+}

@@ -153,12 +153,18 @@ func TestTenancyTopicMatchesTheCode(t *testing.T) {
 		}
 	}
 
-	// The page lists health and members as requiring a tenant; the code says so
+	// The page lists every API command as requiring a tenant; the code says so
 	// in these constants. Flip one and the page is wrong.
-	if !api.HealthRequiresTenant || !api.MembersRequiresTenant {
-		t.Error("api.HealthRequiresTenant / api.MembersRequiresTenant changed: update the tenancy topic's WHICH COMMANDS REQUIRE A TENANT")
+	if !api.HealthRequiresTenant || !api.MembersRequiresTenant || !api.CapabilitiesRequiresTenant ||
+		!api.RolesRequiresTenant || !api.RoleAssignmentsRequiresTenant || !api.StoresRequiresTenant ||
+		!api.OrdersRequiresTenant || !api.DeliveryRequiresTenant {
+		t.Error("an api.*RequiresTenant constant changed: update the tenancy topic's WHICH COMMANDS REQUIRE A TENANT")
 	}
-	for _, cmd := range []string{"health", "members list", "members get"} {
+	for _, cmd := range []string{"health", "members list", "members get", "members permissions",
+		"capabilities list", "roles list", "roles get", "roles create", "roles update", "roles set-capabilities",
+		"role-assignments create", "role-assignments delete", "stores list", "stores members add",
+		"stores members update", "stores members remove", "orders list", "orders get",
+		"delivery get", "delivery label", "delivery slip"} {
 		if !strings.Contains(page, cmd) {
 			t.Errorf("tenancy topic does not name %q", cmd)
 		}

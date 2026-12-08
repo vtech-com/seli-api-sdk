@@ -36,9 +36,9 @@ command reports the result in `meta.tenant` and where it came from in `meta.tena
 a write — a successful write can still land in a different tenant than intended.
 
 When a read spans tenants, do not attribute a returned record to a specific tenant unless the
-response actually identifies it. Some endpoints — `health` and `members` today — require a
-resolved tenant and reject the command locally (exit 5, `TENANT_REQUIRED`) if none is resolved;
-do not assume every endpoint follows the same rule without checking its leaf help.
+response actually identifies it. Every command that calls the API in current builds requires a
+resolved tenant and rejects the command locally (exit 5, `TENANT_REQUIRED`) if none is resolved;
+a command added later may differ, so check its leaf help.
 
 ## Base URL and API key
 
@@ -62,7 +62,8 @@ Every command writes one JSON document to stdout:
 
 - Lists place an array at `.data`; single-resource reads and writes place an object there.
 - `.meta` holds the tenant fields above, plus the API's own `meta` passed through untouched
-  (a list's `pagination`). Commands that touch no tenant print `"meta": {}`; some `config`
+  (a list's `pagination`). A write adds `meta.action`: `created`, `updated`, `replaced`, or
+  `deleted`. A delete's `.data` is the record that was removed, not a live one. Commands that touch no tenant print `"meta": {}`; some `config`
   commands print nothing on success.
 - There is no output-mode flag in current builds; do not add `--output` or `-o` from memory.
 - stdout is the machine-readable stream. stderr carries a short error summary and optional
@@ -91,7 +92,7 @@ the process exit code or `error.code`, not on changing prose:
 | 2 | Auth error (401, or no key configured: `AUTH_MISSING_HEADER`) |
 | 3 | Permission error (403) |
 | 4 | Not found (404; for `config`, the profile does not exist yet) |
-| 5 | Validation error (400 or 422, or a locally-detected problem: no tenant, no API URL, an `http://` URL, a malformed id or key, an unknown command) |
+| 5 | Validation error (400 or 422, or a locally-detected problem: no tenant, no API URL, an `http://` URL, a malformed id (`INVALID_ID`) or key, a missing `--yes` (`CONFIRMATION_REQUIRED`), an unknown command) |
 | 6 | Network error (DNS, timeout after 30 seconds, connection refused, unreadable response — safe to retry) |
 | 7 | Rate limit (429 — back off before retrying) |
 | 8 | Conflict (409) |
@@ -143,6 +144,11 @@ Do not place credentials in JSON payloads, examples, logs, or shell history.
   authorization for that scoped write. Ask when any of those are materially ambiguous.
 - Search or read the target before an update when identity or current state matters.
 - Do not silently change stable identifiers or expand a single requested write into bulk work.
-- After success, verify `.data` and `meta.tenant` (when the command surfaces it).
+- A write that removes access (its leaf help lists `--yes`) is refused locally without `--yes`.
+  Pass `--yes` only for a removal or replacement the user has authorized as such; never add it
+  just to get past the refusal.
+- A command that sets a whole collection (a role's full capability set) replaces it: read the
+  current state first and send the complete intended set, not only the addition.
+- After success, verify `.data`, `meta.tenant`, and `meta.action`.
 - After an ambiguous network failure, read the target before retrying; the server may have
   committed the first attempt even though the response was lost.

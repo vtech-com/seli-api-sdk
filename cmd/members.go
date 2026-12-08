@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"os"
 	"regexp"
 
@@ -10,11 +11,6 @@ import (
 )
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
-const (
-	membersMaxPageSize = 100 // the API's maximum pageSize
-	membersAllPageSize = 100 // --all fetches pages this big unless --page-size says otherwise
-)
 
 var membersCmd = &cobra.Command{
 	Use:   "members",
@@ -26,10 +22,8 @@ USAGE
 }
 
 var (
-	membersListPage     int
-	membersListPageSize int
-	membersListStatus   string
-	membersListAll      bool
+	membersListFlags  listFlags
+	membersListStatus string
 )
 
 var membersListCmd = &cobra.Command{
@@ -88,51 +82,16 @@ OUTPUT
   before trusting the rows as complete.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		// A zero or negative value is not "use the default": ListMembers omits it
-		// from the request, so --page 0 would silently read page 1. Refuse it
-		// while nothing has been sent and no credential is needed to be told.
-		if membersListPage < 1 {
-			failValidation("--page must be at least 1, got %d", membersListPage)
+		params := func(pp api.PageParams) api.ListMembersParams {
+			return api.ListMembersParams{Page: pp.Page, PageSize: pp.PageSize, Status: membersListStatus}
 		}
-		if membersListPageSize < 1 {
-			failValidation("--page-size must be between 1 and %d, got %d", membersMaxPageSize, membersListPageSize)
-		}
-
-		client, cfg, err := buildClient()
-		if err != nil {
-			return handleErr(err)
-		}
-
-		t, source := resolveTenant(cfg)
-		if api.MembersRequiresTenant {
-			requireTenant(t)
-		}
-
-		pageSize := membersListPageSize
-		if membersListAll && !cmd.Flags().Changed("page-size") {
-			pageSize = membersAllPageSize
-		}
-		if pageSize > membersMaxPageSize {
-			pageSize = membersMaxPageSize
-		}
-		params := api.ListMembersParams{Page: membersListPage, PageSize: pageSize, Status: membersListStatus}
-
-		if !membersListAll {
-			page, err := client.ListMembers(cmd.Context(), t, params)
-			if err != nil {
-				return handleErr(err)
-			}
-			return output.Write(os.Stdout, page.Members, listMeta(t, source, page.Meta))
-		}
-
-		page, err := client.ListAllMembers(cmd.Context(), t, params)
-		if err != nil {
-			if page != nil {
-				return failWithData(err, page.Members, listMeta(t, source, page.Meta))
-			}
-			return handleErr(err)
-		}
-		return output.Write(os.Stdout, page.Members, listMeta(t, source, page.Meta))
+		return runList(cmd, &membersListFlags, api.MembersRequiresTenant,
+			func(ctx context.Context, c *api.Client, t string, pp api.PageParams) (*api.MembersPage, error) {
+				return c.ListMembers(ctx, t, params(pp))
+			},
+			func(ctx context.Context, c *api.Client, t string, pp api.PageParams) (*api.MembersPage, error) {
+				return c.ListAllMembers(ctx, t, params(pp))
+			})
 	},
 }
 
@@ -209,10 +168,8 @@ OUTPUT
 }
 
 func init() {
-	membersListCmd.Flags().IntVar(&membersListPage, "page", 1, "page number (1-based)")
-	membersListCmd.Flags().IntVar(&membersListPageSize, "page-size", 20, "items per page (1-100)")
+	membersListFlags.register(membersListCmd)
 	membersListCmd.Flags().StringVar(&membersListStatus, "status", "", "filter by membership status (active, inactive)")
-	membersListCmd.Flags().BoolVar(&membersListAll, "all", false, "auto-paginate until the last page")
 
 	membersCmd.AddCommand(membersListCmd)
 	membersCmd.AddCommand(membersGetCmd)

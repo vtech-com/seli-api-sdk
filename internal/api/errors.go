@@ -12,25 +12,34 @@ import (
 // ErrUnexpectedRedirect a 3xx the server did send, and ErrPageLimit a --all
 // sweep that ran into its own cap.
 const (
-	ErrTenantRequired    = "TENANT_REQUIRED"     // no tenant resolved for an endpoint that requires one
-	ErrInvalidMemberID   = "INVALID_MEMBER_ID"   // <id> positional arg is not a well-formed UUID
-	ErrNetwork           = "NETWORK_ERROR"       // transport-level failure (DNS, timeout, connection refused, unreadable body)
-	ErrValidation        = "VALIDATION_ERROR"    // the caller asked for something the CLI can see is wrong; exit 5
-	ErrAuthMissingHeader = "AUTH_MISSING_HEADER" // no API key configured; exit 2
-	ErrInsecureBaseURL   = "INSECURE_BASE_URL"   // non-HTTPS, non-loopback base URL; exit 5
-	ErrAPIURLMissing     = "API_URL_MISSING"     // no base URL from any layer, and none baked into the build; exit 5
+	ErrTenantRequired       = "TENANT_REQUIRED"       // no tenant resolved for an endpoint that requires one
+	ErrInvalidMemberID      = "INVALID_MEMBER_ID"     // <id> positional arg is not a well-formed UUID
+	ErrInvalidID            = "INVALID_ID"            // a uuid path or body id is malformed; exit 5, nothing sent
+	ErrConfirmationRequired = "CONFIRMATION_REQUIRED" // a destructive write was called without --yes; exit 5, nothing sent
+	ErrNetwork              = "NETWORK_ERROR"         // transport-level failure (DNS, timeout, connection refused, unreadable body)
+	ErrValidation           = "VALIDATION_ERROR"      // the caller asked for something the CLI can see is wrong; exit 5
+	ErrAuthMissingHeader    = "AUTH_MISSING_HEADER"   // no API key configured; exit 2
+	ErrInsecureBaseURL      = "INSECURE_BASE_URL"     // non-HTTPS, non-loopback base URL; exit 5
+	ErrAPIURLMissing        = "API_URL_MISSING"       // no base URL from any layer, and none baked into the build; exit 5
 
 	ErrUnexpectedRedirect = "UNEXPECTED_REDIRECT" // the server answered 3xx, which the client never follows; exit 1
 	ErrPageLimit          = "PAGE_LIMIT_EXCEEDED" // a --all sweep hit the hard page cap with pages still to go; exit 1
 )
 
 // Per-endpoint tenant requirements, read from api/openapi.json's
-// components.parameters.XTenantCode (required: true on both operations).
+// components.parameters.XTenantCode (required: true on every operation in the
+// 2026-12-07 spec).
 // Encoded here so adding a genuinely optional endpoint later doesn't require
 // touching command code.
 const (
-	HealthRequiresTenant  = true
-	MembersRequiresTenant = true
+	HealthRequiresTenant          = true
+	MembersRequiresTenant         = true // members list/get/permissions
+	CapabilitiesRequiresTenant    = true
+	RolesRequiresTenant           = true
+	RoleAssignmentsRequiresTenant = true
+	StoresRequiresTenant          = true // stores list and stores members
+	OrdersRequiresTenant          = true
+	DeliveryRequiresTenant        = true
 )
 
 // APIError is the one error type of this CLI: a failure the server returned, a

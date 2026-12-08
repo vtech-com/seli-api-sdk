@@ -2,13 +2,18 @@
 name: seli-api
 description: >
   Drive the Seli platform through the installed `seli` CLI — the entry point for any
-  Seli work an agent does for a tenant. Today the CLI exposes a connectivity/auth check
-  and tenant-membership reads (`seli health`, `seli members list`, `seli members get`),
-  plus API key and local config management (`seli auth login`, `seli config ...`,
-  `--tenant`) — use this whenever a request maps to those, even when the user never
+  Seli work an agent does for a tenant. The CLI covers a connectivity/auth check (`seli
+  health`), members and their permissions (`seli members`), stores (`seli stores`),
+  orders (`seli orders`), waybills and their label/slip links (`seli delivery`), and
+  access control: the capability catalog, roles, role grants, and who works at which
+  store (`seli capabilities`, `seli roles`, `seli role-assignments`, `seli stores
+  members`), plus API key and local config management (`seli auth login`, `seli config
+  ...`, `--tenant`). Use this whenever a request maps to those, even when the user never
   names the CLI or Seli itself, and in whatever language they ask: "is Seli reachable",
-  "who's on this tenant", "look up this member by email", "set the default tenant",
-  "log in to Seli". A request about any
+  "who's on this tenant", "look up this member by email", "what can this person do",
+  "give her the Store Manager role at the Hanoi store", "suspend him at that store",
+  "find order OR1042", "how many orders were confirmed last week", "print the shipping
+  label for WB-1024", "set the default tenant", "log in to Seli". A request about any
   other Seli domain still belongs here: use this skill to discover the live command
   surface (`seli --help`) and report an accurate gap instead of guessing raw API calls or
   assuming the capability doesn't exist anywhere. Also the reference for how the CLI
@@ -128,7 +133,9 @@ After a call:
    that failed after the first page) carries both, with a non-zero exit. Rows beside an `error`
    key are a prefix of the answer, never the whole of it.
 3. Verify `meta.tenant` (and `meta.tenant_source`: `flag`, `env`, or `config`) rather than
-   assuming the intended tenant was used; on writes, verify the returned object too.
+   assuming the intended tenant was used; on writes, verify the returned object too, and read
+   `meta.action` (`created`, `updated`, `replaced`, `deleted`): a delete returns the record it
+   removed, which looks exactly like a live one.
 4. Report the result without exposing credentials, raw auth headers, or unrelated tenant data.
 
 ## 4. Handle missing commands and failures
@@ -149,6 +156,10 @@ If a command fails:
 
 A failed write does not prove the API lacks the capability. Do not invent destructive recovery
 steps such as recreating resources, changing identifiers, or bypassing tenant handling.
+
+Exit 5 with `CONFIRMATION_REQUIRED` means a write that removes access was run without `--yes`
+and nothing was sent. Add `--yes` only when the user has authorized that exact removal or
+replacement; otherwise state what it would remove and ask.
 
 ## 5. Use the Public API specification sparingly
 
@@ -178,8 +189,14 @@ integration and that work is separately authorized.
 Most operations need no bundled domain guide: leaf help is sufficient.
 
 For a member lookup, or for resolving an exact person's identity for some other write, load
-[`references/domains/members.md`](./references/domains/members.md) after reading leaf help. Do
-not load a domain reference for unrelated listing or search work.
+[`references/domains/members.md`](./references/domains/members.md) after reading leaf help.
+
+Before any access change — creating or editing a role, setting its capabilities, granting or
+revoking a role, posting a member to a store, suspending or removing them — or when answering
+"what can this person do", load
+[`references/domains/access.md`](./references/domains/access.md).
+
+Do not load a domain reference for unrelated listing or search work.
 
 ## Scope boundary
 
