@@ -65,10 +65,11 @@ func paramToFlagName(param string) string {
 // queryParamAliases maps OpenAPI query param names to the cobra flag name
 // actually registered when the naming convention differs from toKebab.
 // Document the reason for each alias.
-//
-// Empty today: every query parameter Seli declares (`page`, `pageSize`,
-// `status`) follows the camelCase → kebab-case rule.
-var queryParamAliases = map[string]string{}
+var queryParamAliases = map[string]string{
+	// GET /api/orders: a one-letter --q says nothing on a help page or in an
+	// agent's command line; --search says what it does.
+	"q": "search",
+}
 
 // intentionallyUnexposed lists query params that the CLI deliberately does not
 // expose as flags, keyed by "<METHOD> <path>" and then by param name, with a

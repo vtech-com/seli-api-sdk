@@ -54,10 +54,10 @@ func TestListMembersSuccess(t *testing.T) {
 	if gotTenant != "acme" {
 		t.Errorf("tenant header: got %q, want %q", gotTenant, "acme")
 	}
-	if len(page.Members) != 1 {
-		t.Fatalf("members length: got %d, want 1", len(page.Members))
+	if len(page.Items) != 1 {
+		t.Fatalf("members length: got %d, want 1", len(page.Items))
 	}
-	m := page.Members[0]
+	m := page.Items[0]
 	if m.ID != "a1b2c3d4-e5f6-7890-abcd-ef1234567890" {
 		t.Errorf("member ID: got %q", m.ID)
 	}
@@ -87,7 +87,7 @@ func TestListMembersKeepsTheAPIsMetaVerbatim(t *testing.T) {
 	if string(page.Meta) != want {
 		t.Errorf("Meta = %s, want %s", page.Meta, want)
 	}
-	if page.Members == nil {
+	if page.Items == nil {
 		t.Error("Members is nil for an empty page; want an empty slice from the decoder")
 	}
 }
@@ -139,8 +139,8 @@ func TestListAllMembersWalksEveryPageOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAllMembers: %v", err)
 	}
-	if len(page.Members) != 6 {
-		t.Errorf("members = %d, want 6", len(page.Members))
+	if len(page.Items) != 6 {
+		t.Errorf("members = %d, want 6", len(page.Items))
 	}
 	if fmt.Sprint(seen) != "[1 2 3]" {
 		t.Errorf("pages requested = %v, want [1 2 3]: each page exactly once, from page 1 (params.Page is ignored)", seen)
@@ -148,8 +148,8 @@ func TestListAllMembersWalksEveryPageOnce(t *testing.T) {
 	if page.Pagination.Page != 3 || page.Pagination.TotalPages != 3 {
 		t.Errorf("Pagination = %+v, want the last page's", page.Pagination)
 	}
-	if page.Members[0].ID != "p1-0" || page.Members[5].ID != "p3-1" {
-		t.Errorf("members are out of order: first %q last %q", page.Members[0].ID, page.Members[5].ID)
+	if page.Items[0].ID != "p1-0" || page.Items[5].ID != "p3-1" {
+		t.Errorf("members are out of order: first %q last %q", page.Items[0].ID, page.Items[5].ID)
 	}
 }
 
@@ -160,8 +160,8 @@ func TestListAllMembersSinglePage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAllMembers: %v", err)
 	}
-	if len(page.Members) != 3 || len(seen) != 1 {
-		t.Errorf("members = %d, requests = %d", len(page.Members), len(seen))
+	if len(page.Items) != 3 || len(seen) != 1 {
+		t.Errorf("members = %d, requests = %d", len(page.Items), len(seen))
 	}
 }
 
@@ -173,8 +173,8 @@ func TestListAllMembersEmptyTenantStopsAfterOnePage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAllMembers: %v", err)
 	}
-	if len(page.Members) != 0 {
-		t.Errorf("members = %d, want 0", len(page.Members))
+	if len(page.Items) != 0 {
+		t.Errorf("members = %d, want 0", len(page.Items))
 	}
 }
 
@@ -188,7 +188,7 @@ func TestListAllMembersReturnsThePagesFetchedBeforeAFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected the page-3 failure")
 	}
-	if page == nil || len(page.Members) != 4 {
+	if page == nil || len(page.Items) != 4 {
 		t.Fatalf("partial page = %+v, want the 4 members of pages 1-2", page)
 	}
 	if page.Pagination.Page != 2 {
@@ -245,10 +245,10 @@ func TestListAllMembersStopsAtAHardPageCap(t *testing.T) {
 	if got := requests.Load(); got != 1000 {
 		t.Errorf("%d requests were made, want exactly the cap of 1000", got)
 	}
-	if page == nil || len(page.Members) != 1000 {
+	if page == nil || len(page.Items) != 1000 {
 		n := -1
 		if page != nil {
-			n = len(page.Members)
+			n = len(page.Items)
 		}
 		t.Fatalf("partial result has %d members, want the 1000 fetched before the cap", n)
 	}
@@ -272,8 +272,8 @@ func TestListAllMembersAtExactlyTheCapIsComplete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAllMembers over exactly 1000 pages: %v", err)
 	}
-	if len(page.Members) != 1000 {
-		t.Errorf("members = %d, want 1000", len(page.Members))
+	if len(page.Items) != 1000 {
+		t.Errorf("members = %d, want 1000", len(page.Items))
 	}
 }
 
@@ -307,7 +307,7 @@ func TestListAllMembersFailsWhenThePaginationIsMissing(t *testing.T) {
 			if apiErr.RequestID == "" || string(apiErr.RawBody) != body {
 				t.Errorf("request id %q / raw body %q", apiErr.RequestID, apiErr.RawBody)
 			}
-			if page == nil || len(page.Members) != 1 {
+			if page == nil || len(page.Items) != 1 {
 				t.Errorf("partial result = %+v, want the page that did arrive", page)
 			}
 			if got := requests.Load(); got != 1 {
@@ -330,7 +330,7 @@ func TestListMembersWithoutPaginationIsNotAnError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListMembers: %v", err)
 	}
-	if len(page.Members) != 1 || len(page.Meta) != 0 {
+	if len(page.Items) != 1 || len(page.Meta) != 0 {
 		t.Errorf("page = %+v", page)
 	}
 }

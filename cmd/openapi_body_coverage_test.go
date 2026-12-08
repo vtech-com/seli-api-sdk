@@ -27,9 +27,9 @@
 // A body that is not a JSON object with named properties (a bare array, say)
 // cannot be spread across flags, so it requires --from-json.
 //
-// Because no real wrapped operation has a body, the mechanism is proven against
-// the spec's own POST operations and synthetic cobra commands (see
-// TestBodyCoverageDetectsAWrappedPostWithoutFlags).
+// The mechanism is also proven against one of the spec's own POST operations
+// and synthetic cobra commands (see TestBodyCoverageDetectsAWrappedPostWithoutFlags),
+// so a guard that stopped checking would fail there rather than pass quietly.
 package cmd
 
 import (
@@ -54,11 +54,14 @@ func bodyFieldToFlagName(field string) string {
 // bodyFieldAliasMap maps OpenAPI body field names to the cobra flag name
 // actually registered when the naming convention differs from toKebab.
 // Document the reason for each alias, and the operation it is for.
-//
-// Empty today: no wrapped operation has a body. Plan 003 decides how
-// `extraFields` (an array of {label, value} pairs) is spelled on the two
-// delivery commands — a repeatable flag, or --from-json — and records it here.
-var bodyFieldAliasMap = map[string]string{}
+var bodyFieldAliasMap = map[string]string{
+	// delivery label / slip: extraFields is an array of {label, value}; each
+	// pair is one repeated --extra-field "<label>=<value>".
+	"extraFields": "extra-field",
+	// stores members add: roleIds is an array of UUIDs; each is one repeated
+	// --role-id.
+	"roleIds": "role-id",
+}
 
 // intentionallyUnexposedBodyFields lists body fields that the CLI deliberately
 // does not expose as flags, keyed by "<METHOD> <path>". Each entry maps field
@@ -148,27 +151,38 @@ func TestOpenAPIBodyCoverage(t *testing.T) {
 	t.Logf("checked %d wrapped operation/command pairs that carry a request body", checked)
 }
 
-// With no wrapped write today the test above checks nothing, which is exactly
-// when a guard rots. This drives the mechanism against the spec's real POST
-// operations and stand-in commands: a wrapped POST with neither the flags nor
-// --from-json must fail, and the ways of satisfying the guard must pass.
+// This drives the mechanism against a real POST in the spec and stand-in
+// commands: a wrapped POST with neither the flags nor --from-json must fail,
+// and the ways of satisfying the guard must pass.
+//
+// The fixture is the A4 slip because its body has exactly one field,
+// extraFields; the assertions below depend on that. The real alias for
+// extraFields is set aside for the duration and restored afterwards.
 func TestBodyCoverageDetectsAWrappedPostWithoutFlags(t *testing.T) {
 	spec := loadSpec(t)
-	const post = "POST /api/delivery/{code}/label/100x150"
-	if o := spec.operation(post); o == nil || o.RequestBody == nil {
+	const post = "POST /api/delivery/{code}/slip/a4"
+	o := spec.operation(post)
+	if o == nil || o.RequestBody == nil {
 		t.Fatalf("%s no longer has a request body in openapi.json; pick another body-carrying POST for this test", post)
+	}
+	if props := spec.resolveSchema(o.RequestBody.Content["application/json"].Schema).Properties; len(props) != 1 || props["extraFields"] == nil {
+		t.Fatalf("%s's body is no longer exactly {extraFields}; pick a fixture whose body has one field", post)
+	}
+	if real, ok := bodyFieldAliasMap["extraFields"]; ok {
+		delete(bodyFieldAliasMap, "extraFields")
+		t.Cleanup(func() { bodyFieldAliasMap["extraFields"] = real })
 	}
 
 	// stand-in builds a command registering exactly the given flags.
 	standIn := func(flags ...string) *cobra.Command {
-		c := &cobra.Command{Use: "label"}
+		c := &cobra.Command{Use: "slip"}
 		for _, f := range flags {
 			c.Flags().String(f, "", "")
 		}
 		return c
 	}
 	run := func(c *cobra.Command) ([]string, int) {
-		return spec.bodyProblemsForOps(map[string]string{post: "delivery label"}, func(string) *cobra.Command { return c })
+		return spec.bodyProblemsForOps(map[string]string{post: "delivery slip"}, func(string) *cobra.Command { return c })
 	}
 
 	// No flags, no --from-json: the guard must say which field has no flag.
@@ -219,7 +233,7 @@ func TestBodyCoverageDetectsAWrappedPostWithoutFlags(t *testing.T) {
 
 	// Listing a body-carrying operation against a command that is not in the
 	// tree is a failure, not a silent skip.
-	problems, _ = spec.bodyProblemsForOps(map[string]string{post: "delivery label"}, func(string) *cobra.Command { return nil })
+	problems, _ = spec.bodyProblemsForOps(map[string]string{post: "delivery slip"}, func(string) *cobra.Command { return nil })
 	if len(problems) != 1 || !strings.Contains(problems[0], "not a command in the tree") {
 		t.Errorf("a missing command must be reported, got: %v", problems)
 	}
