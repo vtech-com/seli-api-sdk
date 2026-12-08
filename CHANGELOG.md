@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-08
+
+### Added
+
+- Commands for every operation in the 2026-12-07 API spec (plan 003):
+  `members permissions`, `capabilities list`, `roles list|get|create|update|set-capabilities`,
+  `role-assignments create|delete`, `stores list`, `stores members add|update|remove`,
+  `orders list|get`, and `delivery get|label|slip` (`--extra-field`, `--qr-value`).
+- The CLI's first write commands. Each prints `meta.action` (`created`, `updated`,
+  `replaced`, `deleted`) so a deleted record is never mistaken for a live one.
+- `--yes` is required by the three writes that remove access (`roles set-capabilities`,
+  `role-assignments delete`, `stores members remove`); without it they exit 5 with
+  `CONFIRMATION_REQUIRED` and send nothing.
+- New local error code `INVALID_ID` for a malformed UUID argument or flag (exit 5, nothing sent).
+- The bundled `seli-api` skill covers the new surface: its description names every command
+  group, a new `references/domains/access.md` explains roles, grants and store postings (replace
+  semantics of `set-capabilities`, remove versus suspend, when `--yes` is warranted), and four
+  new evals test those judgements.
+- `seli-api-sync` developer skill (`.agents/skills/seli-api-sync/`): the process for bringing the
+  CLI in step with a changed Seli Public API. It refreshes the spec, uses the coverage guards as
+  the drift inventory, and stops to agree the scope. It builds through `api-command-builder`,
+  syncs the shipped skill through `seli-api-skill-maintainer`, then verifies against a live
+  server, releases, and rolls out to the agent's host. Adapted from Capigo's `capigo-api-sync`.
+
+### Changed
+
+- `api/openapi.json` refreshed to the live spec `2026-12-07` (21 operations, up from 10).
+- The `--all` page loop is shared by every paginated list. Its page-cap message now says
+  "records" and "filter flags" instead of naming members.
+
 ## [0.1.3] — 2026-11-18
 
 ### Changed

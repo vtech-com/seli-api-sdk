@@ -45,7 +45,17 @@ RESOLUTION ORDER
   cannot act for with 403 (exit 3).
 
 WHICH COMMANDS REQUIRE A TENANT
-  Always      health, members list, members get
+  Always      every command that calls the API:
+                health
+                members list, members get, members permissions
+                capabilities list
+                roles list, roles get, roles create, roles update,
+                  roles set-capabilities
+                role-assignments create, role-assignments delete
+                stores list, stores members add, stores members update,
+                  stores members remove
+                orders list, orders get
+                delivery get, delivery label, delivery slip
               — the API declares X-Tenant-Code as a required header on every
               operation it has today, health included. With no tenant resolved
               the command exits 5 (TENANT_REQUIRED) without contacting the
@@ -101,6 +111,13 @@ META
 
   Both are absent on a command that takes no tenant, which prints "meta": {}.
   How the tenant is chosen: seli help tenancy
+
+  A write also says what it did:
+
+      action          created, updated, replaced, or deleted
+
+  A delete answers with the record it removed, which looks exactly like a live
+  one. meta.action "deleted" is what says it is gone. Reads carry no action.
 
   A list also carries the API's own meta, passed through untouched under the
   keys the API names it by:
@@ -186,6 +203,11 @@ of an error message is not.
           TENANT_REQUIRED     no tenant resolved for a command that needs one
           VALIDATION_ERROR    a bad flag, a bad argument, an unknown command
           INVALID_MEMBER_ID   members get was given something that is not a UUID
+          INVALID_ID          any other id argument or id flag is not a UUID
+          CONFIRMATION_REQUIRED
+                              a write that removes access (roles
+                              set-capabilities, role-assignments delete, stores
+                              members remove) was run without --yes
           API_URL_MISSING     no API host from --api-url, SELI_API_URL, the
                               profile, or the binary's build-time default
           INSECURE_BASE_URL   a plain-HTTP (not HTTPS) host other than localhost

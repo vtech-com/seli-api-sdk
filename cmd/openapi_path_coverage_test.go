@@ -42,22 +42,39 @@ import (
 var implementedOps = map[string]string{
 	"GET /api/health": "health",
 
-	"GET /api/members":      "members list",
-	"GET /api/members/{id}": "members get",
+	"GET /api/members":                  "members list",
+	"GET /api/members/{id}":             "members get",
+	"GET /api/members/{id}/permissions": "members permissions",
+
+	"GET /api/capabilities": "capabilities list",
+
+	"GET /api/roles":                    "roles list",
+	"GET /api/roles/{id}":               "roles get",
+	"POST /api/roles":                   "roles create",
+	"PATCH /api/roles/{id}":             "roles update",
+	"PUT /api/roles/{id}/capabilities":  "roles set-capabilities",
+	"POST /api/role-assignments":        "role-assignments create",
+	"DELETE /api/role-assignments/{id}": "role-assignments delete",
+
+	"GET /api/stores":                                     "stores list",
+	"POST /api/stores/{storeId}/members":                  "stores members add",
+	"PATCH /api/stores/{storeId}/members/{membershipId}":  "stores members update",
+	"DELETE /api/stores/{storeId}/members/{membershipId}": "stores members remove",
+
+	"GET /api/orders":        "orders list",
+	"GET /api/orders/{code}": "orders get",
+
+	"GET /api/delivery/{code}":                "delivery get",
+	"POST /api/delivery/{code}/label/100x150": "delivery label",
+	"POST /api/delivery/{code}/slip/a4":       "delivery slip",
 }
 
 // intentionallyUnwrapped is every operation the CLI deliberately does not wrap,
 // each with a reason. Add here — rather than to implementedOps — when an
 // operation is left without a command on purpose.
-var intentionallyUnwrapped = map[string]string{
-	"GET /api/capabilities":                   "plan 003 — not yet wrapped",
-	"GET /api/members/{id}/permissions":       "plan 003 — not yet wrapped",
-	"GET /api/roles":                          "plan 003 — not yet wrapped",
-	"GET /api/roles/{id}":                     "plan 003 — not yet wrapped",
-	"GET /api/delivery/{code}":                "plan 003 — not yet wrapped",
-	"POST /api/delivery/{code}/label/100x150": "plan 003 — not yet wrapped",
-	"POST /api/delivery/{code}/slip/a4":       "plan 003 — not yet wrapped",
-}
+//
+// Empty since plan 003: every operation in the 2026-12-07 spec is wrapped.
+var intentionallyUnwrapped = map[string]string{}
 
 // openAPIPathOnlySpec is the minimal subset of OpenAPI 3.x needed to enumerate
 // operations: a path, and the methods hanging off it.

@@ -125,6 +125,7 @@ func obj(t *testing.T, m map[string]any, keys ...string) map[string]any {
 type recordedRequest struct {
 	method, path, rawQuery string
 	header                 http.Header
+	body                   string
 }
 
 // fakeAPI is an httptest server that records every request before answering it.
@@ -139,8 +140,9 @@ func newFakeAPI(t *testing.T, handler http.HandlerFunc) *fakeAPI {
 	t.Helper()
 	f := &fakeAPI{}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
 		f.mu.Lock()
-		f.reqs = append(f.reqs, recordedRequest{r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Clone()})
+		f.reqs = append(f.reqs, recordedRequest{r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Clone(), string(body)})
 		f.mu.Unlock()
 		handler(w, r)
 	}))

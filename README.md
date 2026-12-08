@@ -196,6 +196,31 @@ seli health                         Preflight: GET /api/health — proves key + 
 seli members list                   GET /api/members (--page, --page-size 1-100, --status active|inactive,
                                     --all to auto-paginate)
 seli members get <id>               GET /api/members/{id} (UUID; malformed ids exit 5 before any request)
+seli members permissions <id|me>    GET /api/members/{id}/permissions — grants, tenant-wide and per store
+
+seli capabilities list              GET /api/capabilities — the keys a role can carry
+
+seli roles list                     GET /api/roles (--status, --page, --page-size, --all)
+seli roles get <id>                 GET /api/roles/{id}
+seli roles create --name <n>        POST /api/roles (--description)
+seli roles update <id>              PATCH /api/roles/{id} (--name, --description, --status active|inactive)
+seli roles set-capabilities <id>    PUT /api/roles/{id}/capabilities (--from-json <file|->, --yes)
+
+seli role-assignments create        POST /api/role-assignments (--membership-id, --role-id, --store-id)
+seli role-assignments delete <id>   DELETE /api/role-assignments/{id} (--yes)
+
+seli stores list                    GET /api/stores (--status, --page, --page-size, --all)
+seli stores members add <storeId>   POST /api/stores/{storeId}/members (--membership-id, --role-id repeatable)
+seli stores members update <storeId> <membershipId>   PATCH … (--status active|suspended)
+seli stores members remove <storeId> <membershipId>   DELETE … (--yes)
+
+seli orders list                    GET /api/orders (--status repeatable, --store-id, --created-from,
+                                    --created-to, --search, --page, --page-size, --all)
+seli orders get <code>              GET /api/orders/{code}
+
+seli delivery get <code>            GET /api/delivery/{code}
+seli delivery label <code>          POST /api/delivery/{code}/label/100x150 (--extra-field, --qr-value)
+seli delivery slip <code>           POST /api/delivery/{code}/slip/a4 (--extra-field)
 
 seli version                        Print version, commit, build date and the baked-in default_api_url
 ```
@@ -218,8 +243,12 @@ seli help exit-codes    # what each exit code and error code means
 | `--tenant <code>` | Tenant code to scope the request to |
 | `-v, --verbose` | Trace the HTTP request and response on stderr (key redacted) |
 
-[`api/openapi.json`](api/openapi.json) declares more operations than the CLI wraps today (roles,
-member permissions, capabilities, delivery). Command groups are added as they are planned — see
+**Writes.** Write commands need a write-enabled key, and print `meta.action` (`created`, `updated`,
+`replaced`, `deleted`) beside the record. The three that remove access — `roles set-capabilities`,
+`role-assignments delete`, `stores members remove` — refuse to run without `--yes` (exit 5,
+`CONFIRMATION_REQUIRED`, nothing sent).
+
+Every operation in [`api/openapi.json`](api/openapi.json) has a command. When the API grows, see
 [`docs/api-coverage-gaps.md`](docs/api-coverage-gaps.md) for what is missing and
 [`docs/plans/`](docs/plans/) for what is in flight.
 
@@ -473,6 +502,24 @@ make lint
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for full setup, project structure, and the branch and
 release flow.
+
+### When the API changes
+
+Nothing updates the CLI automatically when the Seli Public API changes. The **`seli-api-sync`**
+agent skill ([`.agents/skills/seli-api-sync/`](.agents/skills/seli-api-sync/)) is the process for
+it. In Claude Code:
+
+```
+/seli-api-sync the API now has delivery endpoints; bring the CLI up to date
+```
+
+It refreshes [`api/openapi.json`](api/openapi.json) with `make update-spec` and commits that on its
+own. The coverage guards in `cmd/` then list what the CLI does not wrap yet, and it **stops to agree
+the scope with you**. Each gap goes into this work, into
+[`docs/api-coverage-gaps.md`](docs/api-coverage-gaps.md), or into a guard exemption with a reason.
+After that it builds the commands through `api-command-builder` and syncs the shipped skill through
+`seli-api-skill-maintainer`. Last, it checks the result against a live server with
+`make verify-api`, releases, and upgrades the host the agent runs on.
 
 ### Adding API commands
 
