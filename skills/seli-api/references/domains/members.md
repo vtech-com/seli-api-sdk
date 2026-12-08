@@ -2,7 +2,8 @@
 
 Read this for any member lookup, or when resolving an exact person's identity for some other
 write. `seli members list` and `seli members get <id>` are live commands backed by
-`GET /api/members` and `GET /api/members/{id}`.
+`GET /api/members` and `GET /api/members/{id}`. For what a member may do, and for changing it,
+read `access.md`.
 
 ## Read model
 
@@ -18,8 +19,7 @@ write. `seli members list` and `seli members get <id>` are live commands backed 
 
 ## Tenant scope
 
-`X-Tenant-Code` is a **required** header on both `members list` and `members get` in the Public
-API spec — the CLI rejects the command locally (exit 5, `TENANT_REQUIRED`) if no tenant resolves.
+`X-Tenant-Code` is a **required** header on every `members` command in the Public API spec — the CLI rejects the command locally (exit 5, `TENANT_REQUIRED`) if no tenant resolves.
 Always resolve a tenant before a member lookup — do not expect a global, cross-tenant listing.
 
 ## Resolving an exact member
@@ -44,7 +44,7 @@ question without fetching every row.
 
 ## Out of scope (API does not expose this yet)
 
-Member invite, role change, and remove are **not** in the Public API spec — the member
-operations it declares are reads (`list`, `get`, and a per-member permissions read the CLI does not
-wrap yet). Do not attempt to construct a write call for member management; tell the user this is
-currently read-only and point them to the web UI if they need it.
+Inviting a new member, editing a member's profile, and removing a member from the tenant are
+**not** in the Public API spec. Do not construct a call for them; say the CLI cannot do it and
+point the user to the web UI. Changing what a member may do is in scope — through roles, role
+grants and store postings (see `access.md`).

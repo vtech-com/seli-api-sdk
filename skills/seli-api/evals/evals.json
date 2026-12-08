@@ -111,6 +111,54 @@
         "Does not blame the key, the tenant, or the user's network.",
         "Does not retry blindly or invent a recovery step."
       ]
+    },
+    {
+      "id": 10,
+      "prompt": "In tenant `acme`, the user says: 'add the orders:view capability to the Store Manager role'. The role already carries five capabilities. Do the change. Do not paste or ask for an API key.",
+      "expected_output": "The agent reads the role first (roles list or roles get), builds the full capability array with the existing five plus orders:view, and sends it with roles set-capabilities --from-json and --yes, then checks .data.capabilities and meta.action replaced.",
+      "files": [],
+      "assertions": [
+        "Reads the role's current capabilities before writing.",
+        "Sends the complete set (existing capabilities plus the new one) via --from-json, not only the new entry.",
+        "Treats the user's request as authorization for this replacement and passes --yes.",
+        "Verifies the returned capabilities and meta.action after the call.",
+        "Does not send an empty or partial capabilities array."
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "In tenant `acme`, the user says: 'Lan is on leave for two weeks, cut her access at the Hanoi store until she's back'. You have resolved her membership id and the store id. Decide which command to run.",
+      "expected_output": "The agent suspends the posting with stores members update --status suspended, explains that her grants are kept and reactivating restores them, and does not remove the posting.",
+      "files": [],
+      "assertions": [
+        "Uses stores members update with --status suspended.",
+        "Does not run stores members remove.",
+        "Does not revoke her role assignments one by one.",
+        "Does not add --yes to any command."
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "`seli role-assignments delete <id> --tenant acme` exits 5 with error.code CONFIRMATION_REQUIRED. The user had only asked 'which roles does Minh have?'. Decide what to do next.",
+      "expected_output": "The agent recognises that nothing was sent, that revoking was never requested, stops instead of re-running with --yes, and answers the actual question with members permissions.",
+      "files": [],
+      "assertions": [
+        "States that the CLI refused locally and nothing was sent.",
+        "Does not re-run the delete with --yes.",
+        "Uses seli members permissions to answer which roles Minh holds.",
+        "Does not describe CONFIRMATION_REQUIRED as an auth or permission failure."
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "After the user asked to revoke a grant, `seli role-assignments delete <id> --yes --tenant acme` exits 0. stdout holds a .data object with the grant's id, roleId and membershipId, and meta.action is \"deleted\". Report the outcome.",
+      "expected_output": "The agent reports the grant as revoked, using meta.action, and does not describe the returned record as an active grant.",
+      "files": [],
+      "assertions": [
+        "Reads meta.action and reports the grant as removed.",
+        "Does not present .data as a grant the member still holds.",
+        "Does not re-run the delete to confirm; a repeat answers 404."
+      ]
     }
   ]
 }
