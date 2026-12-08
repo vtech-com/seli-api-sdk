@@ -16,7 +16,7 @@
         "additionalProperties": false,
         "properties": {
           "extraFields": {
-            "description": "Up to four label and value pairs the document prints, in order, under Thông tin thêm: on the label between the goods and the COD, on the slip after the goods table. Seli stores none of them. Leave it out, or send no body, for a document with none.",
+            "description": "Up to four label and value pairs the document prints, in order: on the label with no heading, under the QR code and the order date; on the slip under Thông tin thêm, after the goods table. Seli stores none of them. Leave it out, or send no body, for a document with none.",
             "example": [
               {
                 "label": "Khối lượng",
@@ -109,6 +109,58 @@
         ],
         "type": "object"
       },
+      "ShippingLabelRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "extraFields": {
+            "description": "Up to four label and value pairs the document prints, in order: on the label with no heading, under the QR code and the order date; on the slip under Thông tin thêm, after the goods table. Seli stores none of them. Leave it out, or send no body, for a document with none.",
+            "example": [
+              {
+                "label": "Khối lượng",
+                "value": "1.2 kg"
+              },
+              {
+                "label": "Kiện",
+                "value": "1/3"
+              }
+            ],
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "description": "Printed before the value, trimmed, 1–20 characters",
+                  "example": "Khối lượng",
+                  "maxLength": 20,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "description": "Printed after its label, trimmed, 1–60 characters",
+                  "example": "1.2 kg",
+                  "maxLength": 60,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "type": "object"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "qrValue": {
+            "description": "Any text, 1–255 characters, that the label's QR code encodes exactly, for a warehouse that points the code at its own page. Signed into the link and never stored. Leave it out to keep `{waybill code}|{order code}`.",
+            "example": "https://wms.example.com/track/WB-1024",
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "XTenantCode": {
         "description": "Tenant code identifying the target tenant",
         "example": "acme",
@@ -128,7 +180,7 @@
   "info": {
     "description": "Seli Platform Public API — first-party REST surface. All endpoints require a valid ssk_ key and X-Tenant-Code header unless otherwise noted. The spec itself is public (no auth) and carries no tenant data, key, or JWT.",
     "title": "Platform API",
-    "version": "2026-10-21"
+    "version": "2026-12-07"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -256,7 +308,7 @@
     },
     "/api/delivery/{code}": {
       "get": {
-        "description": "Returns one waybill: its code, order code, status, recipient, sender, money fields, note and timestamps. Money is an exact decimal string. The key's owner needs a waybill read key for the waybill's store. An unknown code, another tenant's code and a waybill the owner cannot read all return the same 404. Responses are never cached.",
+        "description": "Returns one waybill: its code, order code, direction, status, recipient, sender, money fields, note and timestamps. A return waybill (undelivered goods coming back to a warehouse) has direction `return` and a null outbound id. Money is an exact decimal string. The key's owner needs a waybill read key for the waybill's store. An unknown code, another tenant's code and a waybill the owner cannot read all return the same 404. Responses are never cached.",
         "parameters": [
           {
             "description": "The waybill code, as the shipment's tracking number holds it (WB-{N})",
@@ -315,6 +367,14 @@
                             "null"
                           ]
                         },
+                        "direction": {
+                          "description": "outbound: goods leave a store. return: undelivered goods come back to a warehouse",
+                          "enum": [
+                            "outbound",
+                            "return"
+                          ],
+                          "type": "string"
+                        },
                         "estimatedFee": {
                           "description": "Estimated delivery fee, an exact decimal string",
                           "example": "30000",
@@ -353,9 +413,12 @@
                           "type": "string"
                         },
                         "outboundId": {
-                          "description": "Seli outbound identifier the waybill was born from (UUID)",
+                          "description": "Seli outbound identifier an outbound waybill was born from (UUID); null on a return waybill",
                           "format": "uuid",
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "recipient": {
                           "additionalProperties": false,
@@ -451,6 +514,7 @@
                         "id",
                         "code",
                         "orderCode",
+                        "direction",
                         "outboundId",
                         "type",
                         "status",
@@ -531,7 +595,7 @@
     },
     "/api/delivery/{code}/label/100x150": {
       "post": {
-        "description": "Returns a link to a waybill's 100 × 150 mm shipping label PDF, found by the waybill code. The link opens without a key and stops working after five minutes; asking again returns a fresh one. The key's owner needs a waybill read key for the waybill's store. A blank code, an unknown code, another tenant's code, and a waybill the owner cannot read all return the same 404. Responses are never cached. The optional body lists up to four extra fields the 100 × 150 mm shipping label prints between the goods and the COD, each whitespace run as one space. They are signed into the link and never stored. A body that is not a JSON object, has an unknown key, or breaks a limit returns 400 and no link.",
+        "description": "Returns a link to a waybill's 100 × 150 mm shipping label PDF, found by the waybill code. The link opens without a key and stops working after five minutes; asking again returns a fresh one. The key's owner needs a waybill read key for the waybill's store. A blank code, an unknown code, another tenant's code, and a waybill the owner cannot read all return the same 404. A cancelled waybill returns 409 and no link; any other status prints. Responses are never cached. The optional body lists up to four extra fields the 100 × 150 mm shipping label prints with no heading, under the QR code and the order date, each whitespace run as one space. They are signed into the link and never stored. The optional qrValue sets the text the label's QR code encodes; without it the code holds the waybill code and the order code. A body that is not a JSON object, has an unknown key, or breaks a limit returns 400 and no link.",
         "parameters": [
           {
             "description": "The waybill code, as the shipment's tracking number holds it (WB-{N})",
@@ -552,7 +616,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentExtraFieldsRequest"
+                "$ref": "#/components/schemas/ShippingLabelRequest"
               }
             }
           },
@@ -633,6 +697,16 @@
             },
             "description": "Not Found — the requested resource does not exist or is not accessible"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict — the waybill is cancelled, so it prints no document and no link is issued. A link issued before the cancel also answers 409."
+          },
           "429": {
             "content": {
               "application/json": {
@@ -667,7 +741,7 @@
     },
     "/api/delivery/{code}/slip/a4": {
       "post": {
-        "description": "Returns a link to a waybill's A4 delivery slip PDF, found by the waybill code. The link opens without a key and stops working after five minutes; asking again returns a fresh one. The key's owner needs a waybill read key for the waybill's store. A blank code, an unknown code, another tenant's code, and a waybill the owner cannot read all return the same 404. Responses are never cached. The optional body lists up to four extra fields the A4 delivery slip prints after the goods table, before the COD, each whitespace run as one space. They are signed into the link and never stored. A body that is not a JSON object, has an unknown key, or breaks a limit returns 400 and no link.",
+        "description": "Returns a link to a waybill's A4 delivery slip PDF, found by the waybill code. The link opens without a key and stops working after five minutes; asking again returns a fresh one. The key's owner needs a waybill read key for the waybill's store. A blank code, an unknown code, another tenant's code, and a waybill the owner cannot read all return the same 404. A cancelled waybill returns 409 and no link; any other status prints. Responses are never cached. The optional body lists up to four extra fields the A4 delivery slip prints after the goods table, before the COD, each whitespace run as one space. They are signed into the link and never stored. A body that is not a JSON object, has an unknown key, or breaks a limit returns 400 and no link.",
         "parameters": [
           {
             "description": "The waybill code, as the shipment's tracking number holds it (WB-{N})",
@@ -768,6 +842,16 @@
               }
             },
             "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict — the waybill is cancelled, so it prints no document and no link is issued. A link issued before the cancel also answers 409."
           },
           "429": {
             "content": {
@@ -1656,6 +1740,1230 @@
         ]
       }
     },
+    "/api/orders": {
+      "get": {
+        "description": "Returns the orders the key's owner can read in the tenant, newest first by created_at then id. Every filter narrows the RLS-visible set; none widens it. `total` is the exact unrounded order total; the rounded money object is on the order detail only. Responses are never cached.",
+        "parameters": [
+          {
+            "description": "Page number (1-based, default: 1)",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Page number (1-based, default: 1)",
+              "example": "1",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Items per page (default: 20, max: 100)",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "description": "Items per page (default: 20, max: 100)",
+              "example": "20",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by order state. Repeat the parameter to filter several states.",
+            "explode": true,
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "description": "Filter by order state. Repeat the parameter to filter several states.",
+              "example": [
+                "confirmed"
+              ],
+              "items": {
+                "enum": [
+                  "draft",
+                  "in_review",
+                  "confirmed",
+                  "processing",
+                  "on_hold",
+                  "completed",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Narrow to one store's orders (UUID). A filter, never a reach boundary.",
+            "in": "query",
+            "name": "storeId",
+            "required": false,
+            "schema": {
+              "description": "Narrow to one store's orders (UUID). A filter, never a reach boundary.",
+              "example": "00000000-0000-4000-8000-000000000101",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive lower bound on the creation day in the tenant's timezone (YYYY-MM-DD)",
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "description": "Inclusive lower bound on the creation day in the tenant's timezone (YYYY-MM-DD)",
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive upper bound on the creation day in the tenant's timezone (YYYY-MM-DD)",
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "description": "Inclusive upper bound on the creation day in the tenant's timezone (YYYY-MM-DD)",
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Search term matched against the order code or the customer name, accent- and case-insensitive, at most 256 characters",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "description": "Search term matched against the order code or the customer name, accent- and case-insensitive, at most 256 characters",
+              "example": "OR1042",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "channel": {
+                            "description": "Where the sale was taken",
+                            "enum": [
+                              "counter",
+                              "chat_agent",
+                              "online"
+                            ],
+                            "type": "string"
+                          },
+                          "code": {
+                            "description": "Order code",
+                            "example": "OR1042",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "description": "ISO 8601 timestamp when the order was created",
+                            "example": "2026-12-03T03:00:00.000Z",
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "customerCode": {
+                            "description": "The customer's per-tenant code",
+                            "example": "C-ACME-75",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "customerId": {
+                            "description": "The order's customer; null on a draft that has none yet",
+                            "format": "uuid",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "customerName": {
+                            "description": "The customer's display name",
+                            "example": "Nguyễn Thị Hoà",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "customerPhone": {
+                            "description": "The customer's phone, digits with country code",
+                            "example": "84901234567",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "goodsFlow": {
+                            "description": "Whether goods leave through a warehouse",
+                            "enum": [
+                              "via_warehouse",
+                              "pass_through"
+                            ],
+                            "type": "string"
+                          },
+                          "id": {
+                            "description": "Order identifier (UUID)",
+                            "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "lineCount": {
+                            "description": "Number of lines on the order, catalog and off-catalog",
+                            "example": 3,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "status": {
+                            "description": "Order lifecycle state (docs/features/orders.md)",
+                            "enum": [
+                              "draft",
+                              "in_review",
+                              "confirmed",
+                              "processing",
+                              "on_hold",
+                              "completed",
+                              "cancelled"
+                            ],
+                            "example": "confirmed",
+                            "type": "string"
+                          },
+                          "storeCode": {
+                            "description": "The store's code; null when the store row is not readable",
+                            "example": "CH01",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "storeId": {
+                            "description": "The store that created the order (UUID)",
+                            "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "total": {
+                            "description": "The order total, an exact decimal string",
+                            "example": "950000",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "status",
+                          "storeId",
+                          "storeCode",
+                          "customerId",
+                          "customerCode",
+                          "customerName",
+                          "customerPhone",
+                          "goodsFlow",
+                          "channel",
+                          "total",
+                          "lineCount",
+                          "createdAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "pagination": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "page": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "pageSize": {
+                              "exclusiveMinimum": 0,
+                              "type": "integer"
+                            },
+                            "total": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "totalPages": {
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "page",
+                            "pageSize",
+                            "total",
+                            "totalPages"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "pagination"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Paginated list of orders"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — an invalid query value or path segment (E0001_VALIDATION)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List orders",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
+    "/api/orders/{code}": {
+      "get": {
+        "description": "Returns one order with its customer, destination, payment state, lines and the money object. Every money figure is an exact decimal string; a missing price is null, never zero. An unknown code, another tenant's code and an order the key's owner cannot read all return the same 404. Responses are never cached.",
+        "parameters": [
+          {
+            "description": "The order code, OR{N}",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "The order code, OR{N}",
+              "example": "OR1042",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "cancelledAt": {
+                          "description": "When the order reached Cancelled",
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cancelledReason": {
+                          "description": "Why the order was cancelled; null unless cancelled",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "channel": {
+                          "description": "Where the sale was taken",
+                          "enum": [
+                            "counter",
+                            "chat_agent",
+                            "online"
+                          ],
+                          "type": "string"
+                        },
+                        "code": {
+                          "description": "Order code",
+                          "example": "OR1042",
+                          "type": "string"
+                        },
+                        "completedAt": {
+                          "description": "When the order reached Completed",
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "confirmedAt": {
+                          "description": "When the order reached Confirmed",
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "createdAt": {
+                          "description": "ISO 8601 timestamp when the order was created",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "currencyCode": {
+                          "description": "ISO 4217 currency of every money field",
+                          "example": "VND",
+                          "type": "string"
+                        },
+                        "customer": {
+                          "additionalProperties": false,
+                          "description": "The order's customer; null when it has none or the caller cannot read it",
+                          "properties": {
+                            "code": {
+                              "description": "The customer's per-tenant code",
+                              "example": "C-ACME-75",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "id": {
+                              "description": "Customer identifier (UUID)",
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "description": "The customer's display name",
+                              "example": "Nguyễn Thị Hoà",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "description": "The customer's phone, digits with country code",
+                              "example": "84901234567",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "phone"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "destination": {
+                          "additionalProperties": false,
+                          "description": "Where the goods must end up; null while the slot is empty",
+                          "properties": {
+                            "formattedAddress": {
+                              "description": "The destination address as the customer's entry formatted it",
+                              "example": "12 Trần Hưng Đạo, Phường 5, Quận 1, TP. Hồ Chí Minh",
+                              "type": "string"
+                            },
+                            "pickupAtStore": {
+                              "description": "True when the goods end up at the store; derived from the destination's store, never stored as a type",
+                              "example": false,
+                              "type": "boolean"
+                            },
+                            "recipientName": {
+                              "description": "Who receives the goods; null on a store destination",
+                              "example": "Nguyễn Thị Hoà",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "recipientPhone": {
+                              "description": "The recipient's phone; null on a store destination",
+                              "example": "84901234567",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "pickupAtStore",
+                            "formattedAddress",
+                            "recipientName",
+                            "recipientPhone"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "goodsFlow": {
+                          "description": "Whether goods leave through a warehouse",
+                          "enum": [
+                            "via_warehouse",
+                            "pass_through"
+                          ],
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "Order identifier (UUID)",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "lines": {
+                          "description": "Every line, catalog and off-catalog",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "basePrice": {
+                                "description": "The system price a percentage rule discounted, an exact decimal string; null otherwise",
+                                "example": "100000",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "isFree": {
+                                "description": "True when the line is explicitly free at price 0",
+                                "example": false,
+                                "type": "boolean"
+                              },
+                              "lineId": {
+                                "description": "Line identifier (UUID); matches money.lines[].lineId",
+                                "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "lineType": {
+                                "description": "catalog: a product line. off_catalog: a free-text line with no SKU or unit",
+                                "enum": [
+                                  "catalog",
+                                  "off_catalog"
+                                ],
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Product name, or the seller-entered name on an off-catalog line",
+                                "example": "Ốp lưng iPhone 15",
+                                "type": "string"
+                              },
+                              "net": {
+                                "description": "This line's net, an exact decimal string; null when the line has no price",
+                                "example": "90000",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "priceGroupName": {
+                                "description": "The Customer Price Group that priced the line",
+                                "example": "Đại lý cấp 1",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "priceRulePercentOff": {
+                                "description": "Percentage off for a percentage rule, an exact decimal string; null otherwise",
+                                "example": "10",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "priceRuleType": {
+                                "description": "The price group's rule kind",
+                                "enum": [
+                                  "percentage",
+                                  "fixed_price",
+                                  null
+                                ],
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "priceSource": {
+                                "description": "How the price was resolved: store, tenant, pcms, price_group or manual; null when unresolved",
+                                "example": "price_group",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "quantity": {
+                                "description": "Whole units sold",
+                                "example": 2,
+                                "exclusiveMinimum": 0,
+                                "type": "integer"
+                              },
+                              "sku": {
+                                "description": "SKU copied from the catalog; null on an off-catalog line",
+                                "example": "SP-1001",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "description": "Unit name copied from the catalog; null on an off-catalog line",
+                                "example": "Cái",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "unitPrice": {
+                                "description": "Unit price as an exact decimal string; null while the line has no price",
+                                "example": "100000",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "lineId",
+                              "lineType",
+                              "sku",
+                              "name",
+                              "unit",
+                              "quantity",
+                              "unitPrice",
+                              "isFree",
+                              "priceSource",
+                              "priceGroupName",
+                              "priceRuleType",
+                              "priceRulePercentOff",
+                              "basePrice",
+                              "net"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "money": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "amount": {
+                              "description": "lineValue minus manualDiscount, an exact decimal string",
+                              "example": "950000",
+                              "type": "string"
+                            },
+                            "lineValue": {
+                              "description": "Sum of the lines at their final unit prices, an exact decimal string",
+                              "example": "1000000",
+                              "type": "string"
+                            },
+                            "lines": {
+                              "description": "Each line's net, one entry per line",
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "lineId": {
+                                    "description": "The line this net belongs to (UUID)",
+                                    "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "net": {
+                                    "description": "The line's value after its share of the order-level discount, an exact decimal string; null when the line has no price",
+                                    "example": "180000",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "lineId",
+                                  "net"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "manualDiscount": {
+                              "description": "The order's manual discount, rounded, an exact decimal string; zero when it has none",
+                              "example": "50000",
+                              "type": "string"
+                            },
+                            "total": {
+                              "description": "The order total, an exact decimal string; it equals amount while VAT is off. The receivable and payment.remaining derive from this same total. An order confirmed before reductions were rounded first can keep a posted receivable one minor unit above it",
+                              "example": "950000",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "lineValue",
+                            "manualDiscount",
+                            "amount",
+                            "total",
+                            "lines"
+                          ],
+                          "type": "object"
+                        },
+                        "note": {
+                          "description": "Free-text seller note",
+                          "example": "Giao trong buổi sáng",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "payment": {
+                          "additionalProperties": false,
+                          "description": "Collected money and what remains; null when the caller cannot read it",
+                          "properties": {
+                            "paid": {
+                              "description": "Money collected on posted vouchers, an exact decimal string",
+                              "example": "500000",
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "description": "The receivable total minus paid, an exact decimal string; zero for a cancelled order",
+                              "example": "450000",
+                              "type": "string"
+                            },
+                            "status": {
+                              "description": "Payment state; null before confirmation and once cancelled",
+                              "enum": [
+                                "unpaid",
+                                "part_paid",
+                                "paid",
+                                null
+                              ],
+                              "example": "part_paid",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "remaining",
+                            "status"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "description": "Order lifecycle state (docs/features/orders.md)",
+                          "enum": [
+                            "draft",
+                            "in_review",
+                            "confirmed",
+                            "processing",
+                            "on_hold",
+                            "completed",
+                            "cancelled"
+                          ],
+                          "example": "confirmed",
+                          "type": "string"
+                        },
+                        "storeId": {
+                          "description": "The store that created the order (UUID)",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "description": "ISO 8601 timestamp of the last change",
+                          "format": "date-time",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "code",
+                        "status",
+                        "storeId",
+                        "goodsFlow",
+                        "channel",
+                        "note",
+                        "currencyCode",
+                        "cancelledReason",
+                        "confirmedAt",
+                        "completedAt",
+                        "cancelledAt",
+                        "createdAt",
+                        "updatedAt",
+                        "customer",
+                        "destination",
+                        "payment",
+                        "money",
+                        "lines"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Order details"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — an invalid query value or path segment (E0001_VALIDATION)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get order by code",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
+    "/api/role-assignments": {
+      "post": {
+        "description": "Grants one existing role to one membership, tenant-wide or pinned to a store. The key must be write-enabled; the key owner must still hold owner or iam:admin for the resolved tenant, and an iam:admin who is not the owner may not target an owner membership. A duplicate grant is 409. The change is audited with the key named in the event subject.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "membershipId": {
+                    "description": "Membership that will wear the role",
+                    "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "roleId": {
+                    "description": "Existing role in the resolved tenant",
+                    "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "storeId": {
+                    "description": "Pin the grant to one store; omit for a tenant-wide grant",
+                    "example": "d4e5f6a7-b8c9-0123-def4-567890123456",
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "membershipId",
+                  "roleId"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "createdAt": {
+                          "description": "ISO 8601 timestamp when the grant was made",
+                          "example": "2026-12-03T09:30:00.000Z",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "Unique identifier of this grant",
+                          "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "membershipId": {
+                          "description": "Membership that wears the role",
+                          "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "roleId": {
+                          "description": "Role granted",
+                          "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "storeId": {
+                          "description": "Store this grant is pinned to, or null when tenant-wide",
+                          "example": null,
+                          "format": "uuid",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "membershipId",
+                        "roleId",
+                        "storeId",
+                        "createdAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The grant created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — malformed body, unknown key, or a store pin of iam:admin"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden — the key is not write-enabled, or the caller lacks owner or iam:admin"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict — the same grant already exists"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Grant a role to a membership",
+        "tags": [
+          "Permissions"
+        ]
+      }
+    },
+    "/api/role-assignments/{id}": {
+      "delete": {
+        "description": "Removes one grant and keeps the member's store posting. The key must be write-enabled; the same owner / iam:admin rules as the grant apply. A malformed id, an id that does not exist, and another tenant's grant all return 404, indistinguishable by construction.",
+        "parameters": [
+          {
+            "description": "Role-assignment (grant) UUID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Role-assignment (grant) UUID",
+              "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "createdAt": {
+                          "description": "ISO 8601 timestamp when the grant was made",
+                          "example": "2026-12-03T09:30:00.000Z",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "Unique identifier of this grant",
+                          "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "membershipId": {
+                          "description": "Membership that wears the role",
+                          "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "roleId": {
+                          "description": "Role granted",
+                          "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "storeId": {
+                          "description": "Store this grant is pinned to, or null when tenant-wide",
+                          "example": null,
+                          "format": "uuid",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "membershipId",
+                        "roleId",
+                        "storeId",
+                        "createdAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The grant removed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden — the key is not write-enabled, or the caller lacks owner or iam:admin"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Revoke a role assignment",
+        "tags": [
+          "Permissions"
+        ]
+      }
+    },
     "/api/roles": {
       "get": {
         "description": "Returns the resolved tenant's role catalog, each role with the capabilities it carries. Inactive roles are included and marked by default: a turned-off role is still held by its members but currently grants nothing. Narrow with ?status=active|inactive. Responses are never cached.",
@@ -1894,6 +3202,232 @@
         "tags": [
           "Permissions"
         ]
+      },
+      "post": {
+        "description": "Creates a role with no capabilities; set them with PUT /api/roles/{id}/capabilities. The key must be write-enabled and its owner must be the tenant owner: iam:admin does not cover role authoring. A name already used in the tenant is 409. The change is audited with the key named in the event subject.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "description": {
+                    "description": "What the role is for (up to 2000 characters); null or blank stores null",
+                    "example": "Runs one store day to day",
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "description": "Role name, unique within the tenant (1 to 120 characters)",
+                    "example": "Store Manager",
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "capabilities": {
+                          "description": "Every capability this role carries",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "key": {
+                                "description": "Capability key as stored on the role",
+                                "example": "iam:members:view",
+                                "type": "string"
+                              },
+                              "recordRange": {
+                                "description": "Responsibility axis: 'all' records, or only those the member is assigned",
+                                "enum": [
+                                  "all",
+                                  "assigned"
+                                ],
+                                "example": "all",
+                                "type": "string"
+                              },
+                              "scopeDimension": {
+                                "description": "Place axis declared for this key in the capability registry. Null when the key is not declared.",
+                                "enum": [
+                                  "tenant",
+                                  "store",
+                                  null
+                                ],
+                                "example": "tenant",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "recordRange",
+                              "scopeDimension"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "createdAt": {
+                          "description": "ISO 8601 timestamp when the role was created",
+                          "example": "2026-07-24T09:30:00.000Z",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "description": {
+                          "description": "What the role is for",
+                          "example": "Runs one store day to day",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "description": "Unique role identifier (UUID)",
+                          "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "Role name, unique within the tenant",
+                          "example": "Store Manager",
+                          "type": "string"
+                        },
+                        "status": {
+                          "description": "An inactive role is still held by its members but currently grants nothing",
+                          "enum": [
+                            "active",
+                            "inactive"
+                          ],
+                          "example": "active",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "description",
+                        "status",
+                        "createdAt",
+                        "capabilities"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The role created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — malformed body, unknown key, or bad name"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden — the key is not write-enabled, or the key owner is not the tenant owner"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict — another role of the tenant has this name"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a role",
+        "tags": [
+          "Permissions"
+        ]
       }
     },
     "/api/roles/{id}": {
@@ -2073,12 +3607,1297 @@
         "tags": [
           "Permissions"
         ]
+      },
+      "patch": {
+        "description": "Renames or re-describes a role, turns it on or off, or both; send at least one of name, description, status. A rename runs first, so a name conflict leaves the status unchanged. Each change is its own audited event. Same owner-only rule as create. A malformed id, an id that does not exist, and another tenant's role all return 404.",
+        "parameters": [
+          {
+            "description": "Role UUID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Role UUID",
+              "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "description": {
+                    "description": "New description; null or blank clears it, omission leaves it unchanged",
+                    "example": "Runs one store day to day",
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "description": "Role name, unique within the tenant (1 to 120 characters)",
+                    "example": "Store Manager",
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "status": {
+                    "description": "Turn the role on or off. The role's grants are kept either way.",
+                    "enum": [
+                      "active",
+                      "inactive"
+                    ],
+                    "example": "inactive",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "capabilities": {
+                          "description": "Every capability this role carries",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "key": {
+                                "description": "Capability key as stored on the role",
+                                "example": "iam:members:view",
+                                "type": "string"
+                              },
+                              "recordRange": {
+                                "description": "Responsibility axis: 'all' records, or only those the member is assigned",
+                                "enum": [
+                                  "all",
+                                  "assigned"
+                                ],
+                                "example": "all",
+                                "type": "string"
+                              },
+                              "scopeDimension": {
+                                "description": "Place axis declared for this key in the capability registry. Null when the key is not declared.",
+                                "enum": [
+                                  "tenant",
+                                  "store",
+                                  null
+                                ],
+                                "example": "tenant",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "recordRange",
+                              "scopeDimension"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "createdAt": {
+                          "description": "ISO 8601 timestamp when the role was created",
+                          "example": "2026-07-24T09:30:00.000Z",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "description": {
+                          "description": "What the role is for",
+                          "example": "Runs one store day to day",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "description": "Unique role identifier (UUID)",
+                          "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "Role name, unique within the tenant",
+                          "example": "Store Manager",
+                          "type": "string"
+                        },
+                        "status": {
+                          "description": "An inactive role is still held by its members but currently grants nothing",
+                          "enum": [
+                            "active",
+                            "inactive"
+                          ],
+                          "example": "active",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "description",
+                        "status",
+                        "createdAt",
+                        "capabilities"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The role after the change, with its capabilities"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — malformed body, unknown key, or an empty body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden — the key is not write-enabled, or the key owner is not the tenant owner"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict — another role of the tenant has this name"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit a role",
+        "tags": [
+          "Permissions"
+        ]
+      }
+    },
+    "/api/roles/{id}/capabilities": {
+      "put": {
+        "description": "Sets the role's full capability set; an empty array clears it. Send the entries as GET /api/roles returns them; scopeDimension is read-only and ignored. GET reports recordRange all for a key that has no range, so that value is ignored on such a key. An unknown key, a duplicate, or recordRange assigned on a key that has none is 400. Adding iam:admin to a role held at a store is 400. Same owner-only rule as create. A malformed, unknown or foreign role id is 404.",
+        "parameters": [
+          {
+            "description": "Role UUID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Role UUID",
+              "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "capabilities": {
+                    "description": "The role's full capability set after the call; an empty array clears it",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "key": {
+                          "description": "Capability key from the capability catalog",
+                          "example": "iam:members:view",
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "recordRange": {
+                          "description": "Required for a capability that supports a record range, refused for one that does not",
+                          "enum": [
+                            "all",
+                            "assigned"
+                          ],
+                          "example": "all",
+                          "type": "string"
+                        },
+                        "scopeDimension": {
+                          "description": "Read-only; as returned by GET /api/roles. Accepted and ignored.",
+                          "enum": [
+                            "tenant",
+                            "store",
+                            null
+                          ],
+                          "example": "tenant",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 200,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "capabilities"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "capabilities": {
+                          "description": "Every capability this role carries",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "key": {
+                                "description": "Capability key as stored on the role",
+                                "example": "iam:members:view",
+                                "type": "string"
+                              },
+                              "recordRange": {
+                                "description": "Responsibility axis: 'all' records, or only those the member is assigned",
+                                "enum": [
+                                  "all",
+                                  "assigned"
+                                ],
+                                "example": "all",
+                                "type": "string"
+                              },
+                              "scopeDimension": {
+                                "description": "Place axis declared for this key in the capability registry. Null when the key is not declared.",
+                                "enum": [
+                                  "tenant",
+                                  "store",
+                                  null
+                                ],
+                                "example": "tenant",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "recordRange",
+                              "scopeDimension"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "createdAt": {
+                          "description": "ISO 8601 timestamp when the role was created",
+                          "example": "2026-07-24T09:30:00.000Z",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "description": {
+                          "description": "What the role is for",
+                          "example": "Runs one store day to day",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "description": "Unique role identifier (UUID)",
+                          "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "Role name, unique within the tenant",
+                          "example": "Store Manager",
+                          "type": "string"
+                        },
+                        "status": {
+                          "description": "An inactive role is still held by its members but currently grants nothing",
+                          "enum": [
+                            "active",
+                            "inactive"
+                          ],
+                          "example": "active",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "description",
+                        "status",
+                        "createdAt",
+                        "capabilities"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The role with its new capability set"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — malformed body, invalid capability set, or iam:admin on a role held at a store"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden — the key is not write-enabled, or the key owner is not the tenant owner"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Replace a role's capabilities",
+        "tags": [
+          "Permissions"
+        ]
+      }
+    },
+    "/api/stores": {
+      "get": {
+        "description": "Returns the resolved tenant's live (not soft-deleted) stores, each with its id, code, name and status. This is the list a caller uses to turn a store name into the storeId that a role-assignment grant takes. Inactive stores are included and marked; narrow with ?status=active|inactive. Ordered by code ascending. RLS admits any active member of the tenant. Responses are never cached.",
+        "parameters": [
+          {
+            "description": "Page number (1-based, default: 1)",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Page number (1-based, default: 1)",
+              "example": "1",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Items per page (default: 20, max: 100)",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "description": "Items per page (default: 20, max: 100)",
+              "example": "20",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by store status (active, inactive). Any other value is a 400.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "description": "Filter by store status (active, inactive). Any other value is a 400.",
+              "example": "active",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "code": {
+                            "description": "Tenant-managed store code, unique within the tenant",
+                            "example": "CH01",
+                            "type": "string"
+                          },
+                          "id": {
+                            "description": "Unique store identifier (UUID)",
+                            "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "name": {
+                            "description": "Store display name",
+                            "example": "Quận 1",
+                            "type": "string"
+                          },
+                          "status": {
+                            "description": "Current store status",
+                            "enum": [
+                              "active",
+                              "inactive"
+                            ],
+                            "example": "active",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "name",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "pagination": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "page": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "pageSize": {
+                              "exclusiveMinimum": 0,
+                              "type": "integer"
+                            },
+                            "total": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "totalPages": {
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "page",
+                            "pageSize",
+                            "total",
+                            "totalPages"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "pagination"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Paginated store list"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List stores",
+        "tags": [
+          "Stores"
+        ]
+      }
+    },
+    "/api/stores/{storeId}/members": {
+      "post": {
+        "description": "Posts a member to a store and grants them the given roles there, as the admin screen does. The key must be write-enabled; the key owner must still hold owner or iam:admin, and an iam:admin who is not the owner may not target an owner membership. The grants are one transaction: a role the member already holds at this store is 409 and nothing from the call is kept. A role holding iam:admin cannot be pinned to a store (400). An unknown store, role or membership, and another tenant's, are 404. The change is audited with the key named in the event subject.",
+        "parameters": [
+          {
+            "description": "Store UUID",
+            "in": "path",
+            "name": "storeId",
+            "required": true,
+            "schema": {
+              "description": "Store UUID",
+              "example": "d4e5f6a7-b8c9-0123-def4-567890123456",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "membershipId": {
+                    "description": "Membership to post to the store",
+                    "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "roleIds": {
+                    "description": "One to 50 unique roles to grant at the store",
+                    "example": [
+                      "c3d4e5f6-a7b8-9012-cdef-123456789012"
+                    ],
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "membershipId",
+                  "roleIds"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "createdAt": {
+                          "description": "ISO 8601 timestamp when the member was posted",
+                          "example": "2026-12-07T09:30:00.000Z",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "Unique identifier of this posting",
+                          "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "membershipId": {
+                          "description": "Membership posted to the store",
+                          "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "roleAssignments": {
+                          "description": "Store-pinned grants created by this call, in roleIds order",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "createdAt": {
+                                "description": "ISO 8601 timestamp when the grant was made",
+                                "example": "2026-12-03T09:30:00.000Z",
+                                "format": "date-time",
+                                "type": "string"
+                              },
+                              "id": {
+                                "description": "Unique identifier of this grant",
+                                "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "membershipId": {
+                                "description": "Membership that wears the role",
+                                "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "roleId": {
+                                "description": "Role granted",
+                                "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "storeId": {
+                                "description": "Store this grant is pinned to, or null when tenant-wide",
+                                "example": null,
+                                "format": "uuid",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "membershipId",
+                              "roleId",
+                              "storeId",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "status": {
+                          "description": "Posting status; a suspended posting freezes its store grants",
+                          "enum": [
+                            "active",
+                            "suspended"
+                          ],
+                          "example": "active",
+                          "type": "string"
+                        },
+                        "storeId": {
+                          "description": "Store the member is posted to",
+                          "example": "d4e5f6a7-b8c9-0123-def4-567890123456",
+                          "format": "uuid",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "storeId",
+                        "membershipId",
+                        "status",
+                        "createdAt",
+                        "roleAssignments"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The posting and the grants created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — malformed body, unknown key, empty, duplicate or over-50 roleIds, or a store pin of iam:admin"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden — the key is not write-enabled, or the caller lacks owner or iam:admin, or an iam:admin who is not the owner targets an owner"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict — the member already holds one of the roles at this store"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Post a member to a store with roles",
+        "tags": [
+          "Permissions"
+        ]
+      }
+    },
+    "/api/stores/{storeId}/members/{membershipId}": {
+      "delete": {
+        "description": "Removes the member's posting and every store-pinned grant there. Tenant-wide grants and grants at other stores stay. The key must be write-enabled; the same owner / iam:admin rules as the post apply. A malformed id, a member never posted, a repeat delete and another tenant's ids all return 404, indistinguishable by construction.",
+        "parameters": [
+          {
+            "description": "Store UUID",
+            "in": "path",
+            "name": "storeId",
+            "required": true,
+            "schema": {
+              "description": "Store UUID",
+              "example": "d4e5f6a7-b8c9-0123-def4-567890123456",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Membership UUID of the member posted at the store",
+            "in": "path",
+            "name": "membershipId",
+            "required": true,
+            "schema": {
+              "description": "Membership UUID of the member posted at the store",
+              "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "createdAt": {
+                          "description": "ISO 8601 timestamp when the member was posted",
+                          "example": "2026-12-07T09:30:00.000Z",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "Unique identifier of this posting",
+                          "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "membershipId": {
+                          "description": "Membership posted to the store",
+                          "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "status": {
+                          "description": "Posting status; a suspended posting freezes its store grants",
+                          "enum": [
+                            "active",
+                            "suspended"
+                          ],
+                          "example": "active",
+                          "type": "string"
+                        },
+                        "storeId": {
+                          "description": "Store the member is posted to",
+                          "example": "d4e5f6a7-b8c9-0123-def4-567890123456",
+                          "format": "uuid",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "storeId",
+                        "membershipId",
+                        "status",
+                        "createdAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The posting removed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden — the key is not write-enabled, or the caller lacks owner or iam:admin, or an iam:admin who is not the owner targets an owner"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Remove a member from a store",
+        "tags": [
+          "Permissions"
+        ]
+      },
+      "patch": {
+        "description": "Sets the posting status to active or suspended. The posting's grants are untouched: the resolver reads the status live. Setting the status the posting already has still answers 200 and is audited. The key must be write-enabled; the same owner / iam:admin rules apply.",
+        "parameters": [
+          {
+            "description": "Store UUID",
+            "in": "path",
+            "name": "storeId",
+            "required": true,
+            "schema": {
+              "description": "Store UUID",
+              "example": "d4e5f6a7-b8c9-0123-def4-567890123456",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Membership UUID of the member posted at the store",
+            "in": "path",
+            "name": "membershipId",
+            "required": true,
+            "schema": {
+              "description": "Membership UUID of the member posted at the store",
+              "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "status": {
+                    "description": "New posting status",
+                    "enum": [
+                      "active",
+                      "suspended"
+                    ],
+                    "example": "suspended",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "createdAt": {
+                          "description": "ISO 8601 timestamp when the member was posted",
+                          "example": "2026-12-07T09:30:00.000Z",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "Unique identifier of this posting",
+                          "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "membershipId": {
+                          "description": "Membership posted to the store",
+                          "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "status": {
+                          "description": "Posting status; a suspended posting freezes its store grants",
+                          "enum": [
+                            "active",
+                            "suspended"
+                          ],
+                          "example": "active",
+                          "type": "string"
+                        },
+                        "storeId": {
+                          "description": "Store the member is posted to",
+                          "example": "d4e5f6a7-b8c9-0123-def4-567890123456",
+                          "format": "uuid",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "storeId",
+                        "membershipId",
+                        "status",
+                        "createdAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The posting after the change"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — malformed body or unknown key"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden — the key is not write-enabled, or the caller lacks owner or iam:admin, or an iam:admin who is not the owner targets an owner"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Suspend or reactivate a store member",
+        "tags": [
+          "Permissions"
+        ]
       }
     }
   },
   "servers": [
     {
-      "url": "https://api.seli.app"
+      "url": "https://platform.selipos.com"
     }
   ],
   "webhooks": {}
