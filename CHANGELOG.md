@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-09
+
 ### Changed
 
 - Synced with the 2026-12-08 API spec: IAM writes (`roles`, `role-assignments`,
