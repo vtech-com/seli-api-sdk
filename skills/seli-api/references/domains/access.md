@@ -40,7 +40,7 @@ rest; sending `[]` clears the role.
 
 ## Who may make the change
 
-Writes need a write-enabled key. Role authoring (`roles create`, `update`, `set-capabilities`)
+Role authoring (`roles create`, `update`, `set-capabilities`)
 needs the tenant owner; `iam:admin` is not enough. Grants and store postings accept the owner or
 an `iam:admin`, but an `iam:admin` who is not the owner may not change an owner's access. Any of
 these refusals is a 403 (exit 3): report it, do not look for another route.

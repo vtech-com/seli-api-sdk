@@ -13,8 +13,8 @@ var roleAssignmentsCmd = &cobra.Command{
 	Short: "Grant and revoke roles",
 	Long: `Grant a role to a member, tenant-wide or at one store, and revoke a grant.
 
-Writes need a write-enabled key whose owner is the tenant owner or holds
-iam:admin; an iam:admin who is not the owner may not change an owner's grants.
+Writes need a key whose owner is the tenant owner or holds iam:admin; an
+iam:admin who is not the owner may not change an owner's grants.
 To see a member's grants, use seli members permissions.
 
 USAGE
