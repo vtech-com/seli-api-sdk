@@ -180,7 +180,7 @@
   "info": {
     "description": "Seli Platform Public API — first-party REST surface. All endpoints require a valid ssk_ key and X-Tenant-Code header unless otherwise noted. The spec itself is public (no auth) and carries no tenant data, key, or JWT.",
     "title": "Platform API",
-    "version": "2026-12-07"
+    "version": "2026-12-08"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2634,7 +2634,7 @@
     },
     "/api/role-assignments": {
       "post": {
-        "description": "Grants one existing role to one membership, tenant-wide or pinned to a store. The key must be write-enabled; the key owner must still hold owner or iam:admin for the resolved tenant, and an iam:admin who is not the owner may not target an owner membership. A duplicate grant is 409. The change is audited with the key named in the event subject.",
+        "description": "Grants one existing role to one membership, tenant-wide or pinned to a store. The key owner must hold owner or iam:admin for the resolved tenant, and an iam:admin who is not the owner may not target an owner membership. A duplicate grant is 409. The change is audited with the key named in the event subject.",
         "parameters": [
           {
             "$ref": "#/components/parameters/XTenantCode"
@@ -2765,7 +2765,7 @@
                 }
               }
             },
-            "description": "Forbidden — the key is not write-enabled, or the caller lacks owner or iam:admin"
+            "description": "Forbidden — the key owner lacks owner or iam:admin"
           },
           "404": {
             "content": {
@@ -2821,7 +2821,7 @@
     },
     "/api/role-assignments/{id}": {
       "delete": {
-        "description": "Removes one grant and keeps the member's store posting. The key must be write-enabled; the same owner / iam:admin rules as the grant apply. A malformed id, an id that does not exist, and another tenant's grant all return 404, indistinguishable by construction.",
+        "description": "Removes one grant and keeps the member's store posting. The same owner / iam:admin rules as the grant apply. A malformed id, an id that does not exist, and another tenant's grant all return 404, indistinguishable by construction.",
         "parameters": [
           {
             "description": "Role-assignment (grant) UUID",
@@ -2920,7 +2920,7 @@
                 }
               }
             },
-            "description": "Forbidden — the key is not write-enabled, or the caller lacks owner or iam:admin"
+            "description": "Forbidden — the key owner lacks owner or iam:admin"
           },
           "404": {
             "content": {
@@ -3204,7 +3204,7 @@
         ]
       },
       "post": {
-        "description": "Creates a role with no capabilities; set them with PUT /api/roles/{id}/capabilities. The key must be write-enabled and its owner must be the tenant owner: iam:admin does not cover role authoring. A name already used in the tenant is 409. The change is audited with the key named in the event subject.",
+        "description": "Creates a role with no capabilities; set them with PUT /api/roles/{id}/capabilities. The key owner must be the tenant owner: iam:admin does not cover role authoring. A name already used in the tenant is 409. The change is audited with the key named in the event subject.",
         "parameters": [
           {
             "$ref": "#/components/parameters/XTenantCode"
@@ -3376,7 +3376,7 @@
                 }
               }
             },
-            "description": "Forbidden — the key is not write-enabled, or the key owner is not the tenant owner"
+            "description": "Forbidden — the key owner is not the tenant owner"
           },
           "404": {
             "content": {
@@ -3799,7 +3799,7 @@
                 }
               }
             },
-            "description": "Forbidden — the key is not write-enabled, or the key owner is not the tenant owner"
+            "description": "Forbidden — the key owner is not the tenant owner"
           },
           "404": {
             "content": {
@@ -4066,7 +4066,7 @@
                 }
               }
             },
-            "description": "Forbidden — the key is not write-enabled, or the key owner is not the tenant owner"
+            "description": "Forbidden — the key owner is not the tenant owner"
           },
           "404": {
             "content": {
@@ -4299,7 +4299,7 @@
     },
     "/api/stores/{storeId}/members": {
       "post": {
-        "description": "Posts a member to a store and grants them the given roles there, as the admin screen does. The key must be write-enabled; the key owner must still hold owner or iam:admin, and an iam:admin who is not the owner may not target an owner membership. The grants are one transaction: a role the member already holds at this store is 409 and nothing from the call is kept. A role holding iam:admin cannot be pinned to a store (400). An unknown store, role or membership, and another tenant's, are 404. The change is audited with the key named in the event subject.",
+        "description": "Posts a member to a store and grants them the given roles there, as the admin screen does. The key owner must hold owner or iam:admin, and an iam:admin who is not the owner may not target an owner membership. The grants are one transaction: a role the member already holds at this store is 409 and nothing from the call is kept. A role holding iam:admin cannot be pinned to a store (400). An unknown store, role or membership, and another tenant's, are 404. The change is audited with the key named in the event subject.",
         "parameters": [
           {
             "description": "Store UUID",
@@ -4494,7 +4494,7 @@
                 }
               }
             },
-            "description": "Forbidden — the key is not write-enabled, or the caller lacks owner or iam:admin, or an iam:admin who is not the owner targets an owner"
+            "description": "Forbidden — the key owner lacks owner or iam:admin, or an iam:admin who is not the owner targets an owner"
           },
           "404": {
             "content": {
@@ -4550,7 +4550,7 @@
     },
     "/api/stores/{storeId}/members/{membershipId}": {
       "delete": {
-        "description": "Removes the member's posting and every store-pinned grant there. Tenant-wide grants and grants at other stores stay. The key must be write-enabled; the same owner / iam:admin rules as the post apply. A malformed id, a member never posted, a repeat delete and another tenant's ids all return 404, indistinguishable by construction.",
+        "description": "Removes the member's posting and every store-pinned grant there. Tenant-wide grants and grants at other stores stay. The same owner / iam:admin rules as the post apply. A malformed id, a member never posted, a repeat delete and another tenant's ids all return 404, indistinguishable by construction.",
         "parameters": [
           {
             "description": "Store UUID",
@@ -4661,7 +4661,7 @@
                 }
               }
             },
-            "description": "Forbidden — the key is not write-enabled, or the caller lacks owner or iam:admin, or an iam:admin who is not the owner targets an owner"
+            "description": "Forbidden — the key owner lacks owner or iam:admin, or an iam:admin who is not the owner targets an owner"
           },
           "404": {
             "content": {
@@ -4705,7 +4705,7 @@
         ]
       },
       "patch": {
-        "description": "Sets the posting status to active or suspended. The posting's grants are untouched: the resolver reads the status live. Setting the status the posting already has still answers 200 and is audited. The key must be write-enabled; the same owner / iam:admin rules apply.",
+        "description": "Sets the posting status to active or suspended. The posting's grants are untouched: the resolver reads the status live. Setting the status the posting already has still answers 200 and is audited. The same owner / iam:admin rules apply.",
         "parameters": [
           {
             "description": "Store UUID",
@@ -4850,7 +4850,7 @@
                 }
               }
             },
-            "description": "Forbidden — the key is not write-enabled, or the caller lacks owner or iam:admin, or an iam:admin who is not the owner targets an owner"
+            "description": "Forbidden — the key owner lacks owner or iam:admin, or an iam:admin who is not the owner targets an owner"
           },
           "404": {
             "content": {
