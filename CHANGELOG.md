@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Synced with the 2026-12-08 API spec: IAM writes (`roles`, `role-assignments`,
+  `stores members`) no longer require a write-enabled key, only the owner / `iam:admin`
+  rules. Help text, README and the `seli-api` skill no longer mention write-enabled keys.
+
 ## [0.2.0] — 2026-12-08
 
 ### Added

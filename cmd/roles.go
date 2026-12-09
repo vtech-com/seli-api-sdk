@@ -15,8 +15,8 @@ var rolesCmd = &cobra.Command{
 	Short: "Read and manage tenant roles",
 	Long: `Read and manage the tenant's roles and the capabilities each one carries.
 
-Writes need a write-enabled key whose owner is the tenant owner; iam:admin is
-not enough to author roles. To give a role to a member, see role-assignments
+Writes need a key whose owner is the tenant owner; iam:admin is not enough
+to author roles. To give a role to a member, see role-assignments
 and stores members.
 
 USAGE

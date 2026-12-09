@@ -243,7 +243,7 @@ seli help exit-codes    # what each exit code and error code means
 | `--tenant <code>` | Tenant code to scope the request to |
 | `-v, --verbose` | Trace the HTTP request and response on stderr (key redacted) |
 
-**Writes.** Write commands need a write-enabled key, and print `meta.action` (`created`, `updated`,
+**Writes.** Write commands print `meta.action` (`created`, `updated`,
 `replaced`, `deleted`) beside the record. The three that remove access — `roles set-capabilities`,
 `role-assignments delete`, `stores members remove` — refuse to run without `--yes` (exit 5,
 `CONFIRMATION_REQUIRED`, nothing sent).
