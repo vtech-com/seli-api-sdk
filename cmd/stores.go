@@ -83,9 +83,8 @@ var storesMembersCmd = &cobra.Command{
 	Short: "Post members to a store, suspend them, remove them",
 	Long: `Manage a store's postings: which members work at the store, with which roles.
 
-Writes need a write-enabled key whose owner is the tenant owner or holds
-iam:admin; an iam:admin who is not the owner may not change an owner's
-posting. Malformed, unknown and foreign ids all return 404.
+Writes need a key whose owner is the tenant owner or holds iam:admin; an
+iam:admin who is not the owner may not change an owner's posting. Malformed, unknown and foreign ids all return 404.
 
 USAGE
   seli stores members <command> [<args>]`,

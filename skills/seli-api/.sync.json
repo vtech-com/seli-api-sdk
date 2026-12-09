@@ -1,7 +1,7 @@
 {
-  "last_synced_commit": "0d3091123a70712ca9927f7edff3a7bbdcd59cdb",
-  "last_synced_at": "2026-12-08",
-  "spec_sha256": "6a98d1c494491d5b2bcd99c5e52b4f731550e9c67e0df9674dbf7ff72bb53535",
+  "last_synced_commit": "d729006",
+  "last_synced_at": "2026-12-09",
+  "spec_sha256": "e39a0fff731f15c10e0178b0236ec4a01694dc68bfc122a8b335eb5eb8d7dee6",
   "spec_paths": [
     "GET /api/capabilities",
     "GET /api/delivery/{code}",
@@ -55,5 +55,5 @@
     "stores members remove",
     "version"
   ],
-  "notes": "Synced against the plan 003 working tree on branch chore/spec-refresh-2026-12, built from uncommitted changes on top of the commit above (the spec refresh to 2026-12-07). Every spec operation now has a command. Added references/domains/access.md (roles, grants, store postings, the --yes brake, replace semantics of set-capabilities, remove vs suspend), with its SKILL.md section 6 trigger and evals 10-13. members.md no longer claims role change is out of scope. Claims checked against api/openapi.json descriptions (owner-only role authoring, iam:admin rules, 409/400 on store postings, recordRange handling) and the CLI source (meta.action, CONFIRMATION_REQUIRED, INVALID_ID). Not verified live: every write command (no write was sent to a real server); reads were exercised against the live API with make verify-api and manual calls. No domain reference for orders or delivery: their leaf help states the money-as-decimal-string and five-minute link rules."
+  "notes": "Synced against the 2026-12-08 spec refresh (commit above). The only upstream change: IAM writes no longer require a write-enabled key; owner / iam:admin rules are unchanged. Removed the write-enabled-key sentence from references/domains/access.md. No paths, parameters, body fields or commands changed, so the path and command lists are as before. Earlier note: access.md, the --yes brake and evals 10-13 came from plan 003; writes were never exercised against a live server."
 }
