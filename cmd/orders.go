@@ -3,6 +3,8 @@ package cmd
 import (
 	"context"
 	"os"
+	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/vtech-com/seli-api-sdk/internal/api"
@@ -26,7 +28,34 @@ var (
 	ordersListCreatedFrom string
 	ordersListCreatedTo   string
 	ordersListSearch      string
+	ordersListLifecycle   = map[string]*string{ // flag name → value, for the lifecycle-day bounds
+		"confirmed-from": new(string), "confirmed-to": new(string),
+		"completed-from": new(string), "completed-to": new(string),
+		"cancelled-from": new(string), "cancelled-to": new(string),
+		"updated-from": new(string), "updated-to": new(string),
+	}
+	ordersListHasInvoiceInfo bool
+	ordersListInclude        []string
 )
+
+// ordersInclude validates --include against the API's block names and drops
+// repeats, so a typo fails here with the accepted list instead of as a 400.
+func ordersInclude(raw []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, v := range raw {
+		v = strings.TrimSpace(v)
+		if v == "" || seen[v] {
+			continue
+		}
+		if !slices.Contains(api.OrdersIncludeBlocks, v) {
+			failValidation("--include: unknown block %q; accepted: %s", v, strings.Join(api.OrdersIncludeBlocks, ", "))
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	return out
+}
 
 var ordersListCmd = &cobra.Command{
 	Use:   "list",
@@ -35,13 +64,22 @@ var ordersListCmd = &cobra.Command{
 
 PURPOSE
   Call GET /api/orders. Every filter narrows the set the key's owner can
-  read; none widens it. The order total here is the exact, unrounded figure;
-  the rounded money object is on orders get only.
+  read; none widens it, and all filters combine with AND. The order total
+  here is the exact, unrounded figure. With --include each row also carries
+  its lines, money, payment and invoice snapshot exactly as orders get has
+  them, so a VAT invoice export needs one call per page instead of one per
+  order.
 
 USAGE
   seli orders list [--tenant <code>] [--status <state> ...] [--store-id <uuid>]
-                   [--created-from YYYY-MM-DD] [--created-to YYYY-MM-DD] [--search <text>]
+                   [--created-from D] [--created-to D]
+                   [--confirmed-from D] [--confirmed-to D]
+                   [--completed-from D] [--completed-to D]
+                   [--cancelled-from D] [--cancelled-to D]
+                   [--updated-from D] [--updated-to D]
+                   [--has-invoice-info] [--include <block>,...] [--search <text>]
                    [--page N] [--page-size N] [--all]
+  (D is a day, YYYY-MM-DD)
 
 FLAGS
   --tenant <code>
@@ -60,6 +98,32 @@ FLAGS
       Inclusive bounds on the day the order was created, in the tenant's
       timezone.
 
+  --confirmed-from YYYY-MM-DD
+  --confirmed-to YYYY-MM-DD
+  --completed-from YYYY-MM-DD
+  --completed-to YYYY-MM-DD
+  --cancelled-from YYYY-MM-DD
+  --cancelled-to YYYY-MM-DD
+  --updated-from YYYY-MM-DD
+  --updated-to YYYY-MM-DD
+      Inclusive bounds on the day the order was confirmed, completed,
+      cancelled or last changed, in the tenant's timezone. An order with no
+      such time never matches that bound (a never-confirmed order is excluded
+      by either confirmation bound). A cancelled order keeps its confirmedAt:
+      add --status to drop it. Paging over a day still being confirmed can
+      shift between pages, so export closed days. A malformed day exits 5.
+
+  --has-invoice-info
+      Keep only orders that hold an invoice snapshot (sent as
+      hasInvoiceInfo=true; the API has no "false" form).
+
+  --include <block>
+      Attach blocks to every row: lines, money, payment, invoice. Repeat the
+      flag or comma-separate the values. invoice adds the invoiceInfo key.
+      An unknown block exits 5 (VALIDATION_ERROR) without calling the server.
+      With --include the API serves at most 50 rows a page: --page-size is
+      capped at 50 and --all pages by 50.
+
   --search <text>
       Match the order code or the customer name, ignoring accents and case;
       at most 256 characters. Sent as the API's q parameter.
@@ -69,6 +133,7 @@ FLAGS
 OUTPUT
   The orders are at .data. total is an exact decimal string. Nullable fields
   are always present: null means unknown or not set, never zero.
+  noInvoice is on every row: true means the buyer asked for no invoice.
 
       {
         "data": [
@@ -77,7 +142,9 @@ OUTPUT
             "storeId": "…", "storeCode": "S01",
             "customerId": "…", "customerCode": "C-77", "customerName": "…",
             "customerPhone": null, "lineCount": 3, "total": "1250000.5",
-            "createdAt": "2026-11-20T03:12:00.000Z" }
+            "createdAt": "2026-11-20T03:12:00.000Z",
+            "updatedAt": "…", "confirmedAt": "…",
+            "completedAt": null, "cancelledAt": null, "noInvoice": false }
         ],
         "meta": {
           "tenant": "acme", "tenant_source": "flag",
@@ -85,15 +152,32 @@ OUTPUT
         }
       }
 
+  With --include, each row adds the requested blocks, each exactly as
+  orders get has it: "lines" (array), "money" (object), "payment" (object
+  or null) and, for invoice, "invoiceInfo" (object or null; null means the
+  order holds no invoice snapshot). A block key absent from a row was not
+  requested; it does not mean the order has none.
+
 ` + listOutputTail,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if ordersListStoreID != "" {
 			requireUUID("--store-id", ordersListStoreID)
 		}
+		include := ordersInclude(ordersListInclude)
+		ordersListFlags.maxPageSize = 0
+		if len(include) > 0 {
+			ordersListFlags.maxPageSize = api.OrdersIncludeMaxPageSize
+		}
+		day := func(name string) string { return *ordersListLifecycle[name] }
 		params := func(pp api.PageParams) api.ListOrdersParams {
 			return api.ListOrdersParams{PageParams: pp, Status: ordersListStatus, StoreID: ordersListStoreID,
-				CreatedFrom: ordersListCreatedFrom, CreatedTo: ordersListCreatedTo, Q: ordersListSearch}
+				CreatedFrom: ordersListCreatedFrom, CreatedTo: ordersListCreatedTo, Q: ordersListSearch,
+				ConfirmedFrom: day("confirmed-from"), ConfirmedTo: day("confirmed-to"),
+				CompletedFrom: day("completed-from"), CompletedTo: day("completed-to"),
+				CancelledFrom: day("cancelled-from"), CancelledTo: day("cancelled-to"),
+				UpdatedFrom: day("updated-from"), UpdatedTo: day("updated-to"),
+				HasInvoiceInfo: ordersListHasInvoiceInfo, Include: include}
 		}
 		return runList(cmd, &ordersListFlags, api.OrdersRequiresTenant,
 			func(ctx context.Context, c *api.Client, t string, pp api.PageParams) (*api.Page[api.OrderSummary], error) {
@@ -108,7 +192,8 @@ OUTPUT
 var ordersGetCmd = &cobra.Command{
 	Use:   "get <code>",
 	Short: "Get an order by code",
-	Long: `Get one order with its customer, destination, payment, lines and money.
+	Long: `Get one order with its invoice snapshot, customer, destination, payment,
+lines and money.
 
 PURPOSE
   Call GET /api/orders/{code}. An unknown code, another tenant's code and an
@@ -127,23 +212,33 @@ FLAGS
 OUTPUT
   The order is at .data. Every money figure is an exact decimal string, and a
   missing price is null, never zero: do not read null as free. customer,
-  destination, payment, lines and money are passed through exactly as the
-  API sends them.
+  destination, payment, lines, money and invoiceInfo are passed through
+  exactly as the API sends them. Each line carries its VAT rate and
+  discount; money carries the VAT per rate group (groups, netTotal,
+  vatTotal). noInvoice true means the buyer asked for no invoice;
+  invoiceInfo null means the order holds no invoice snapshot.
 
       {
         "data": {
           "id": "…", "code": "OR1042", "status": "confirmed",
           "channel": "counter", "goodsFlow": "pass_through", "storeId": "…",
-          "currencyCode": "VND", "note": null,
+          "storeCode": "S01", "currencyCode": "VND", "note": null,
           "createdAt": "…", "updatedAt": "…", "confirmedAt": "…",
           "completedAt": null, "cancelledAt": null, "cancelledReason": null,
+          "noInvoice": false,
+          "invoiceInfo": { "buyerName": "…", "legalName": "…", "taxCode": "…",
+                           "address": "…", "email": null },
           "customer": { "id": "…", "code": "C-77", "name": "…", "phone": null },
           "destination": { "formattedAddress": "…", "pickupAtStore": false,
                            "recipientName": "…", "recipientPhone": "…" },
-          "payment": { "status": "part_paid", "paid": "500000", "remaining": "750000.5" },
+          "payment": { "status": "part_paid", "paid": "500000", "remaining": "750000.5",
+                       "creditPaid": "0", "fundTypes": [ … ] },
           "lines": [ { "lineId": "…", "name": "…", "quantity": 2, "unitPrice": "…", … } ],
           "money": { "amount": "…", "lineValue": "…", "manualDiscount": "0",
-                     "total": "…", "lines": [ … ] }
+                     "campaignDiscount": "0", "taxMode": "…", "priceBasis": "…",
+                     "netTotal": "…", "vatTotal": "…", "total": "…",
+                     "groups": [ { "rate": "…", "net": "…", "vat": "…" } ],
+                     "lines": [ … ] }
         },
         "meta": { "tenant": "acme", "tenant_source": "flag" }
       }
@@ -169,6 +264,12 @@ func init() {
 	f.StringVar(&ordersListCreatedFrom, "created-from", "", "inclusive lower bound on creation day (YYYY-MM-DD)")
 	f.StringVar(&ordersListCreatedTo, "created-to", "", "inclusive upper bound on creation day (YYYY-MM-DD)")
 	f.StringVar(&ordersListSearch, "search", "", "match order code or customer name")
+	for _, name := range []string{"confirmed", "completed", "cancelled", "updated"} {
+		f.StringVar(ordersListLifecycle[name+"-from"], name+"-from", "", "inclusive lower bound on "+name+" day (YYYY-MM-DD)")
+		f.StringVar(ordersListLifecycle[name+"-to"], name+"-to", "", "inclusive upper bound on "+name+" day (YYYY-MM-DD)")
+	}
+	f.BoolVar(&ordersListHasInvoiceInfo, "has-invoice-info", false, "only orders holding an invoice snapshot")
+	f.StringSliceVar(&ordersListInclude, "include", nil, "attach blocks to each row: lines,money,payment,invoice (max 50 rows a page)")
 
 	ordersCmd.AddCommand(ordersListCmd, ordersGetCmd)
 	rootCmd.AddCommand(ordersCmd)

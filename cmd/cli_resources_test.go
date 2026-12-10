@@ -60,6 +60,11 @@ func TestNewCommands_SendTheSpecRequest(t *testing.T) {
 		{"stores members update", []string{"stores", "members", "update", uuidA, uuidB, "--status", "suspended"}, postingBody, "PATCH", "/api/stores/" + uuidA + "/members/" + uuidB, "", `{"status":"suspended"}`, "updated"},
 		{"stores members remove", []string{"stores", "members", "remove", uuidA, uuidB, "--yes"}, postingBody, "DELETE", "/api/stores/" + uuidA + "/members/" + uuidB, "", "", "deleted"},
 		{"orders list filters", []string{"orders", "list", "--status", "confirmed", "--status", "on_hold", "--store-id", uuidA, "--created-from", "2026-11-01", "--created-to", "2026-11-30", "--search", "OR1"}, list(""), "GET", "/api/orders", "createdFrom=2026-11-01&createdTo=2026-11-30&page=1&pageSize=20&q=OR1&status=confirmed&status=on_hold&storeId=" + uuidA, "", ""},
+		{"orders list lifecycle, invoice, include", []string{"orders", "list",
+			"--confirmed-from", "2026-11-01", "--confirmed-to", "2026-11-30", "--completed-from", "2026-11-02", "--completed-to", "2026-11-29",
+			"--cancelled-from", "2026-11-03", "--cancelled-to", "2026-11-28", "--updated-from", "2026-11-04", "--updated-to", "2026-11-27",
+			"--has-invoice-info", "--include", "lines,invoice", "--include", "lines"}, list(""), "GET", "/api/orders",
+			"cancelledFrom=2026-11-03&cancelledTo=2026-11-28&completedFrom=2026-11-02&completedTo=2026-11-29&confirmedFrom=2026-11-01&confirmedTo=2026-11-30&hasInvoiceInfo=true&include=lines%2Cinvoice&page=1&pageSize=20&updatedFrom=2026-11-04&updatedTo=2026-11-27", "", ""},
 		{"orders get", []string{"orders", "get", "OR1042"}, `{"data":{"id":"x","code":"OR1042","status":"confirmed","channel":"counter","goodsFlow":"pass_through","storeId":"s","currencyCode":"VND","note":null,"createdAt":"x","updatedAt":"x","confirmedAt":null,"completedAt":null,"cancelledAt":null,"cancelledReason":null,"customer":{},"destination":{},"payment":{},"lines":[],"money":{}}}`, "GET", "/api/orders/OR1042", "", "", ""},
 		{"delivery get", []string{"delivery", "get", "WB-1024"}, `{"data":{"id":"x","code":"WB-1024","orderCode":"OR1","outboundId":null,"direction":"outbound","type":"delivery","status":"x","feePayer":null,"codAmount":null,"declaredValue":null,"estimatedFee":null,"currencyCode":"VND","note":null,"sender":{"name":null,"phone":null,"address":null},"recipient":{"name":null,"phone":null,"address":null},"createdAt":"x","updatedAt":"x"}}`, "GET", "/api/delivery/WB-1024", "", "", ""},
 		{"delivery label bare", []string{"delivery", "label", "WB-1024"}, linkBody, "POST", "/api/delivery/WB-1024/label/100x150", "", "", ""},
@@ -116,6 +121,7 @@ func TestNewCommands_LocalRefusalsSendNothing(t *testing.T) {
 		{"role-assignments create bad role", []string{"role-assignments", "create", "--membership-id", uuidB, "--role-id", "x"}, "INVALID_ID"},
 		{"stores members add bad role", []string{"stores", "members", "add", uuidA, "--membership-id", uuidB, "--role-id", "x"}, "INVALID_ID"},
 		{"orders list bad store", []string{"orders", "list", "--store-id", "x"}, "INVALID_ID"},
+		{"orders list unknown include", []string{"orders", "list", "--include", "lines,invoices"}, "VALIDATION_ERROR"},
 		{"roles update with nothing", []string{"roles", "update", uuidA}, "VALIDATION_ERROR"},
 		{"roles update bad status", []string{"roles", "update", uuidA, "--status", "on"}, "VALIDATION_ERROR"},
 		{"stores members update bad status", []string{"stores", "members", "update", uuidA, uuidB, "--status", "inactive"}, "VALIDATION_ERROR"},
@@ -226,5 +232,68 @@ func TestOrdersListAll_FetchesEveryPage(t *testing.T) {
 	}
 	if data, _ := res.doc(t)["data"].([]any); len(data) != 2 {
 		t.Errorf("data = %v", data)
+	}
+}
+
+// With --include the API serves at most 50 rows a page: a larger --page-size
+// is capped and --all pages by 50, rather than sending a request that is a 400.
+func TestOrdersListInclude_CapsPageSizeAt50(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{
+		{"orders", "list", "--include", "money", "--page-size", "100", "--tenant", "acme"},
+		{"orders", "list", "--include", "money", "--all", "--tenant", "acme"},
+	} {
+		api := newFakeAPI(t, reply(`{"data":[],"meta":{"pagination":{"page":1,"pageSize":50,"total":0,"totalPages":1}}}`))
+		res := cliRun(t, "", okEnv(api), args...)
+		if res.exit != 0 {
+			t.Fatalf("%v: exit %d: %s", args, res.exit, res.stdout)
+		}
+		if reqs := api.requests(); len(reqs) != 1 || !strings.Contains(reqs[0].rawQuery, "pageSize=50") {
+			t.Errorf("%v: requests = %v", args, reqs)
+		}
+	}
+}
+
+// The fields the 2026-12-10 spec added reach stdout. A block that was not
+// requested stays absent, and a requested invoiceInfo of null stays null.
+func TestOrders_NewFieldsReachStdout(t *testing.T) {
+	t.Parallel()
+	row := `{"id":"a","code":"OR1","status":"cancelled","noInvoice":true,"updatedAt":"u","confirmedAt":"c","completedAt":null,"cancelledAt":"x"%s}`
+	api := newFakeAPI(t, reply(strings.Replace(pagedList, "%s",
+		strings.Replace(row, "%s", "", 1)+","+strings.Replace(row, "%s", `,"lines":[{"vatRate":"8"}],"invoiceInfo":null`, 1), 1)))
+	res := cliRun(t, "", okEnv(api), "orders", "list", "--tenant", "acme")
+	if res.exit != 0 {
+		t.Fatalf("exit %d: %s", res.exit, res.stdout)
+	}
+	data, _ := res.doc(t)["data"].([]any)
+	if len(data) != 2 {
+		t.Fatalf("data = %v", data)
+	}
+	plain, withBlocks := data[0].(map[string]any), data[1].(map[string]any)
+	for _, k := range []string{"noInvoice", "updatedAt", "confirmedAt", "completedAt", "cancelledAt"} {
+		if _, ok := plain[k]; !ok {
+			t.Errorf("row lacks %q: %v", k, plain)
+		}
+	}
+	for _, k := range []string{"lines", "money", "payment", "invoiceInfo"} {
+		if _, ok := plain[k]; ok {
+			t.Errorf("row without include carries %q", k)
+		}
+	}
+	if v, ok := withBlocks["invoiceInfo"]; !ok || v != nil {
+		t.Errorf("invoiceInfo = %v (present %v), want null", v, ok)
+	}
+	if _, ok := withBlocks["lines"]; !ok {
+		t.Errorf("included lines dropped: %v", withBlocks)
+	}
+
+	api = newFakeAPI(t, reply(`{"data":{"id":"x","code":"OR1","storeCode":"S01","noInvoice":false,"invoiceInfo":{"taxCode":"0101"}}}`))
+	res = cliRun(t, "", okEnv(api), "orders", "get", "OR1", "--tenant", "acme")
+	d := obj(t, res.doc(t), "data")
+	if d["storeCode"] != "S01" || d["noInvoice"] != false {
+		t.Errorf("data = %v", d)
+	}
+	if inv, _ := d["invoiceInfo"].(map[string]any); inv["taxCode"] != "0101" {
+		t.Errorf("invoiceInfo = %v", d["invoiceInfo"])
 	}
 }

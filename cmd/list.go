@@ -19,6 +19,17 @@ const (
 type listFlags struct {
 	page, pageSize int
 	all            bool
+	// maxPageSize lowers the page-size ceiling for one run, for an endpoint
+	// whose limit depends on its other parameters. Zero means listMaxPageSize.
+	maxPageSize int
+}
+
+// ceiling is the largest page size this run may request.
+func (f *listFlags) ceiling() int {
+	if f.maxPageSize > 0 && f.maxPageSize < listMaxPageSize {
+		return f.maxPageSize
+	}
+	return listMaxPageSize
 }
 
 func (f *listFlags) register(c *cobra.Command) {
@@ -35,19 +46,20 @@ func (f *listFlags) validate() {
 		failValidation("--page must be at least 1, got %d", f.page)
 	}
 	if f.pageSize < 1 {
-		failValidation("--page-size must be between 1 and %d, got %d", listMaxPageSize, f.pageSize)
+		failValidation("--page-size must be between 1 and %d, got %d", f.ceiling(), f.pageSize)
 	}
 }
 
 // params is the page and page size to request: --all asks for pages of 100
-// unless --page-size was given, and anything above 100 is capped.
+// unless --page-size was given, and anything above the ceiling (100, or less
+// where the command lowers it) is capped.
 func (f *listFlags) params(cmd *cobra.Command) api.PageParams {
 	size := f.pageSize
 	if f.all && !cmd.Flags().Changed("page-size") {
 		size = listAllPageSize
 	}
-	if size > listMaxPageSize {
-		size = listMaxPageSize
+	if limit := f.ceiling(); size > limit {
+		size = limit
 	}
 	return api.PageParams{Page: f.page, PageSize: size}
 }
