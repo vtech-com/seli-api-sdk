@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-11
+
 ### Added
 
 - `orders list` takes the 2026-12-10 API filters (plan 004): `--confirmed-from/--confirmed-to`,
@@ -20,6 +22,11 @@ All notable changes to this project will be documented in this file.
 - `orders list` rows and `orders get` no longer drop fields the API returns: rows now carry
   `updatedAt`, `confirmedAt`, `completedAt`, `cancelledAt` and `noInvoice` (and the include
   blocks); the detail carries `storeCode`, `noInvoice` and `invoiceInfo`.
+
+### Security
+
+- Built with Go 1.26.12, which fixes the `net/http` vulnerabilities GO-2026-7049,
+  GO-2026-7051 and GO-2026-7052 that `govulncheck` reports on 1.26.11.
 
 ## [0.2.1] — 2026-12-09
 
