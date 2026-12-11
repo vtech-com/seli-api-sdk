@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `orders list` takes the 2026-12-10 API filters (plan 004): `--confirmed-from/--confirmed-to`,
+  `--completed-from/--completed-to`, `--cancelled-from/--cancelled-to`,
+  `--updated-from/--updated-to`, `--has-invoice-info`, and
+  `--include lines,money,payment,invoice`, which attaches each order's blocks to its row so a
+  VAT invoice export needs one call per page. With `--include` the page size is capped at 50
+  (the API's limit) and `--all` pages by 50; an unknown block exits 5 without a request.
+- The `seli-api` skill routes invoice-export requests and gains evals for lifecycle-day
+  filters and the include export.
+
+### Fixed
+
+- `orders list` rows and `orders get` no longer drop fields the API returns: rows now carry
+  `updatedAt`, `confirmedAt`, `completedAt`, `cancelledAt` and `noInvoice` (and the include
+  blocks); the detail carries `storeCode`, `noInvoice` and `invoiceInfo`.
+
 ## [0.2.1] — 2026-12-09
 
 ### Changed

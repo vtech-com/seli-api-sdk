@@ -1,7 +1,7 @@
 {
-  "last_synced_commit": "d729006",
-  "last_synced_at": "2026-12-09",
-  "spec_sha256": "e39a0fff731f15c10e0178b0236ec4a01694dc68bfc122a8b335eb5eb8d7dee6",
+  "last_synced_commit": "d1fbdcc",
+  "last_synced_at": "2026-12-10",
+  "spec_sha256": "74b9b64ea5c226014257df2921007fb02b03cb4bfdcb6eb7fc66d4c43115839d",
   "spec_paths": [
     "GET /api/capabilities",
     "GET /api/delivery/{code}",
@@ -55,5 +55,5 @@
     "stores members remove",
     "version"
   ],
-  "notes": "Synced against the 2026-12-08 spec refresh (commit above). The only upstream change: IAM writes no longer require a write-enabled key; owner / iam:admin rules are unchanged. Removed the write-enabled-key sentence from references/domains/access.md. No paths, parameters, body fields or commands changed, so the path and command lists are as before. Earlier note: access.md, the --yes brake and evals 10-13 came from plan 003; writes were never exercised against a live server."
+  "notes": "Synced against the 2026-12-10 spec refresh (84a47c9) and plan 004 (commit above). Upstream change: GET /api/orders gained lifecycle-day filters, hasInvoiceInfo and include (max 50 rows a page with include); list rows and the order detail gained invoice/VAT fields. No paths or commands changed. Edited the frontmatter (invoice-export trigger phrase) and added evals 14-15; flag details stay in leaf help. Earlier: access.md, the --yes brake and evals 10-13 came from plan 003."
 }
