@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-11
+
 ### Added
 
 - `orders list` takes the 2026-12-10 API filters (plan 004): `--confirmed-from/--confirmed-to`,
