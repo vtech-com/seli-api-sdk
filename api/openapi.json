@@ -180,7 +180,7 @@
   "info": {
     "description": "Seli Platform Public API — first-party REST surface. All endpoints require a valid ssk_ key and X-Tenant-Code header unless otherwise noted. The spec itself is public (no auth) and carries no tenant data, key, or JWT.",
     "title": "Platform API",
-    "version": "2026-12-08"
+    "version": "2026-12-10"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1742,7 +1742,7 @@
     },
     "/api/orders": {
       "get": {
-        "description": "Returns the orders the key's owner can read in the tenant, newest first by created_at then id. Every filter narrows the RLS-visible set; none widens it. `total` is the exact unrounded order total; the rounded money object is on the order detail only. Responses are never cached.",
+        "description": "Returns the orders the key's owner can read in the tenant, newest first by created_at then id. Every filter narrows the RLS-visible set; none widens it. `total` is the order total from the same derivation as the detail's money object. Filters on the confirmation, completion, cancellation and last-change days combine with AND; an order with no such time never matches that filter. With `include`, each order also carries its lines, invoice snapshot, payment and money object, each exactly as the detail has it, so a VAT invoice export needs one call per page. A cancelled order keeps its confirmedAt: filter by status to drop it. Paging over a day still being confirmed can shift, so export closed days. Responses are never cached.",
         "parameters": [
           {
             "description": "Page number (1-based, default: 1)",
@@ -1756,12 +1756,12 @@
             }
           },
           {
-            "description": "Items per page (default: 20, max: 100)",
+            "description": "Items per page (default: 20, max: 100; at most 50 with include, and a larger value is a 400)",
             "in": "query",
             "name": "pageSize",
             "required": false,
             "schema": {
-              "description": "Items per page (default: 20, max: 100)",
+              "description": "Items per page (default: 20, max: 100; at most 50 with include, and a larger value is a 400)",
               "example": "20",
               "type": "string"
             }
@@ -1828,6 +1828,135 @@
             }
           },
           {
+            "description": "Inclusive lower bound on the confirmation day in the tenant's timezone (YYYY-MM-DD). An order never confirmed is excluded whenever a confirmation bound is given",
+            "in": "query",
+            "name": "confirmedFrom",
+            "required": false,
+            "schema": {
+              "description": "Inclusive lower bound on the confirmation day in the tenant's timezone (YYYY-MM-DD). An order never confirmed is excluded whenever a confirmation bound is given",
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive upper bound on the confirmation day in the tenant's timezone (YYYY-MM-DD)",
+            "in": "query",
+            "name": "confirmedTo",
+            "required": false,
+            "schema": {
+              "description": "Inclusive upper bound on the confirmation day in the tenant's timezone (YYYY-MM-DD)",
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive lower bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches a completion bound",
+            "in": "query",
+            "name": "completedFrom",
+            "required": false,
+            "schema": {
+              "description": "Inclusive lower bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches a completion bound",
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive upper bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches a completion bound",
+            "in": "query",
+            "name": "completedTo",
+            "required": false,
+            "schema": {
+              "description": "Inclusive upper bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches a completion bound",
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive lower bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches a cancellation bound",
+            "in": "query",
+            "name": "cancelledFrom",
+            "required": false,
+            "schema": {
+              "description": "Inclusive lower bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches a cancellation bound",
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive upper bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches a cancellation bound",
+            "in": "query",
+            "name": "cancelledTo",
+            "required": false,
+            "schema": {
+              "description": "Inclusive upper bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches a cancellation bound",
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive lower bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches a last-change bound",
+            "in": "query",
+            "name": "updatedFrom",
+            "required": false,
+            "schema": {
+              "description": "Inclusive lower bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches a last-change bound",
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive upper bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches a last-change bound",
+            "in": "query",
+            "name": "updatedTo",
+            "required": false,
+            "schema": {
+              "description": "Inclusive upper bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches a last-change bound",
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only `true` is accepted: keep the orders that hold an invoice snapshot. Any other value is a 400",
+            "in": "query",
+            "name": "hasInvoiceInfo",
+            "required": false,
+            "schema": {
+              "description": "Only `true` is accepted: keep the orders that hold an invoice snapshot. Any other value is a 400",
+              "enum": [
+                "true"
+              ],
+              "example": "true",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Blocks to add to each order: lines, money, payment, invoice. Repeat the parameter or comma-separate the values. Each block is exactly the order detail's: lines[], money, payment, and invoiceInfo (noInvoice is on every row). One database read serves the whole page. An unknown value is a 400",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "description": "Blocks to add to each order: lines, money, payment, invoice. Repeat the parameter or comma-separate the values. Each block is exactly the order detail's: lines[], money, payment, and invoiceInfo (noInvoice is on every row). One database read serves the whole page. An unknown value is a 400",
+              "example": [
+                "lines",
+                "money",
+                "payment",
+                "invoice"
+              ],
+              "items": {
+                "enum": [
+                  "lines",
+                  "money",
+                  "payment",
+                  "invoice"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
             "description": "Search term matched against the order code or the customer name, accent- and case-insensitive, at most 256 characters",
             "in": "query",
             "name": "q",
@@ -1853,6 +1982,14 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "cancelledAt": {
+                            "description": "When the order reached Cancelled; null unless it did",
+                            "format": "date-time",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "channel": {
                             "description": "Where the sale was taken",
                             "enum": [
@@ -1866,6 +2003,24 @@
                             "description": "Order code",
                             "example": "OR1042",
                             "type": "string"
+                          },
+                          "completedAt": {
+                            "description": "When the order reached Completed; null until it does",
+                            "example": "2026-12-04T04:00:00.000Z",
+                            "format": "date-time",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "confirmedAt": {
+                            "description": "When the order was confirmed, the invoice date of an export; null until it is",
+                            "example": "2026-12-03T04:00:00.000Z",
+                            "format": "date-time",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "createdAt": {
                             "description": "ISO 8601 timestamp when the order was created",
@@ -1919,11 +2074,463 @@
                             "format": "uuid",
                             "type": "string"
                           },
+                          "invoiceInfo": {
+                            "additionalProperties": false,
+                            "description": "The buyer's invoice details snapshot, null when the order has none. customers.save_customer_invoice_info can fill it after confirmation on an order awaiting an invoice, so re-run a closed confirmation range to pick those up. Present only with include=invoice",
+                            "properties": {
+                              "address": {
+                                "description": "The buyer's invoice address",
+                                "example": "1 Lê Lợi, Quận 1, TP. Hồ Chí Minh",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "buyerName": {
+                                "description": "The name of the person buying",
+                                "example": "Nguyễn Thị Hoà",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "email": {
+                                "description": "Where the invoice is sent",
+                                "example": "ketoan@example.vn",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "legalName": {
+                                "description": "The buyer's registered company name",
+                                "example": "Công ty TNHH Minh Long",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxCode": {
+                                "description": "The buyer's tax code",
+                                "example": "0101234567",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "taxCode",
+                              "legalName",
+                              "address",
+                              "buyerName",
+                              "email"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
                           "lineCount": {
                             "description": "Number of lines on the order, catalog and off-catalog",
                             "example": 3,
                             "minimum": 0,
                             "type": "integer"
+                          },
+                          "lines": {
+                            "description": "Every line, newest first, each exactly as in the order detail. Present only with include=lines",
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "basePrice": {
+                                  "description": "The system price a percentage rule discounted, an exact decimal string; null otherwise",
+                                  "example": "100000",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "discount": {
+                                  "description": "This line's share of the order-level discount, an exact decimal string; null when the line has no price. The line's value at its unit price minus discount equals net. Both are on the order's priceBasis. VAT is per rate group, so a line has no VAT amount",
+                                  "example": "10000",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "isFree": {
+                                  "description": "True when the line is explicitly free at price 0",
+                                  "example": false,
+                                  "type": "boolean"
+                                },
+                                "lineId": {
+                                  "description": "Line identifier (UUID); matches money.lines[].lineId",
+                                  "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "lineType": {
+                                  "description": "catalog: a product line. off_catalog: a free-text line with no SKU or unit",
+                                  "enum": [
+                                    "catalog",
+                                    "off_catalog"
+                                  ],
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "description": "Product name, or the seller-entered name on an off-catalog line",
+                                  "example": "Ốp lưng iPhone 15",
+                                  "type": "string"
+                                },
+                                "net": {
+                                  "description": "This line's value after its share of the order-level discount, an exact decimal string; null when the line has no price. It is on the order's priceBasis, so it includes VAT on an inclusive order; money.groups[].net is before VAT",
+                                  "example": "90000",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "priceGroupName": {
+                                  "description": "The Customer Price Group that priced the line",
+                                  "example": "Đại lý cấp 1",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "priceRulePercentOff": {
+                                  "description": "Percentage off for a percentage rule, an exact decimal string; null otherwise",
+                                  "example": "10",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "priceRuleType": {
+                                  "description": "The price group's rule kind",
+                                  "enum": [
+                                    "percentage",
+                                    "fixed_price",
+                                    null
+                                  ],
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "priceSource": {
+                                  "description": "How the price was resolved: store, tenant, pcms, price_group or manual; null when unresolved",
+                                  "example": "price_group",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "quantity": {
+                                  "description": "Whole units sold",
+                                  "example": 2,
+                                  "exclusiveMinimum": 0,
+                                  "type": "integer"
+                                },
+                                "sku": {
+                                  "description": "SKU copied from the catalog; null on an off-catalog line",
+                                  "example": "SP-1001",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "unit": {
+                                  "description": "Unit name copied from the catalog; null on an off-catalog line",
+                                  "example": "Cái",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "unitPrice": {
+                                  "description": "Unit price as an exact decimal string; null while the line has no price",
+                                  "example": "100000",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "vatRate": {
+                                  "description": "The line's VAT rate, a percentage as a decimal string; null when the order's taxMode is off",
+                                  "example": "10",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "vatRateSource": {
+                                  "description": "Where the rate came from: the catalog, the tenant default, or set by hand; null when taxMode is off",
+                                  "enum": [
+                                    "catalog",
+                                    "tenant_default",
+                                    "manual",
+                                    null
+                                  ],
+                                  "example": "catalog",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "lineId",
+                                "lineType",
+                                "sku",
+                                "name",
+                                "unit",
+                                "quantity",
+                                "unitPrice",
+                                "isFree",
+                                "vatRate",
+                                "vatRateSource",
+                                "net",
+                                "discount",
+                                "priceSource",
+                                "priceGroupName",
+                                "priceRuleType",
+                                "priceRulePercentOff",
+                                "basePrice"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "money": {
+                            "additionalProperties": false,
+                            "description": "The same money object as the order detail. Present only with include=money",
+                            "properties": {
+                              "amount": {
+                                "description": "lineValue minus campaignDiscount and manualDiscount, an exact decimal string",
+                                "example": "950000",
+                                "type": "string"
+                              },
+                              "campaignDiscount": {
+                                "description": "The order's campaign discount, rounded, an exact decimal string; zero when it has none",
+                                "example": "0",
+                                "type": "string"
+                              },
+                              "groups": {
+                                "description": "One entry per VAT rate with value, lowest rate first; empty when taxMode is off",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "net": {
+                                      "description": "The group's value before VAT, after its share of the order discount, an exact decimal string. Line net and discount are on the order's priceBasis instead",
+                                      "example": "950000",
+                                      "type": "string"
+                                    },
+                                    "rate": {
+                                      "description": "The VAT rate of this group, a percentage as a decimal string",
+                                      "example": "10",
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "description": "The VAT of the group, rounded once for the group, an exact decimal string",
+                                      "example": "95000",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "rate",
+                                    "net",
+                                    "vat"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "lineValue": {
+                                "description": "Sum of the lines at their final unit prices, an exact decimal string",
+                                "example": "1000000",
+                                "type": "string"
+                              },
+                              "lines": {
+                                "description": "Each line's net, one entry per line, in entry order (oldest line first). The order's lines array is newest first",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "discount": {
+                                      "description": "The line's share of the order-level discount, an exact decimal string; null when the line has no price",
+                                      "example": "20000",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "lineId": {
+                                      "description": "The line this net belongs to (UUID)",
+                                      "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "net": {
+                                      "description": "The line's value after its share of the order-level discount, an exact decimal string; null when the line has no price",
+                                      "example": "180000",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "vatRate": {
+                                      "description": "The line's VAT rate, a percentage as a decimal string; null when taxMode is off",
+                                      "example": "10",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "vatRateSource": {
+                                      "description": "Where the rate came from: the catalog, the tenant default, or set by hand; null when taxMode is off",
+                                      "enum": [
+                                        "catalog",
+                                        "tenant_default",
+                                        "manual",
+                                        null
+                                      ],
+                                      "example": "catalog",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "lineId",
+                                    "net",
+                                    "discount",
+                                    "vatRate",
+                                    "vatRateSource"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "manualDiscount": {
+                                "description": "The order's manual discount, rounded, an exact decimal string; zero when it has none",
+                                "example": "50000",
+                                "type": "string"
+                              },
+                              "netTotal": {
+                                "description": "The order's value before VAT, an exact decimal string",
+                                "example": "950000",
+                                "type": "string"
+                              },
+                              "priceBasis": {
+                                "description": "Whether the order's prices include VAT (inclusive) or exclude it (exclusive)",
+                                "enum": [
+                                  "inclusive",
+                                  "exclusive"
+                                ],
+                                "example": "exclusive",
+                                "type": "string"
+                              },
+                              "taxMode": {
+                                "description": "The tax mode the order captured at creation; off means no VAT lines",
+                                "enum": [
+                                  "off",
+                                  "deduction"
+                                ],
+                                "example": "deduction",
+                                "type": "string"
+                              },
+                              "total": {
+                                "description": "The order total, an exact decimal string; it equals amount while VAT is off or inclusive. The receivable and payment.remaining derive from this same total. An order confirmed before reductions were rounded first can keep a posted receivable one minor unit above it",
+                                "example": "1045000",
+                                "type": "string"
+                              },
+                              "vatTotal": {
+                                "description": "The sum of the groups' VAT, an exact decimal string; zero when taxMode is off",
+                                "example": "95000",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "taxMode",
+                              "priceBasis",
+                              "lineValue",
+                              "campaignDiscount",
+                              "manualDiscount",
+                              "amount",
+                              "netTotal",
+                              "groups",
+                              "vatTotal",
+                              "total",
+                              "lines"
+                            ],
+                            "type": "object"
+                          },
+                          "noInvoice": {
+                            "description": "True when the buyer takes no invoice, so a null invoiceInfo is final; false with a null invoiceInfo means a snapshot may still come",
+                            "example": false,
+                            "type": "boolean"
+                          },
+                          "payment": {
+                            "additionalProperties": false,
+                            "description": "The order's payment, exactly as in the order detail: null when the caller cannot read it. Present only with include=payment",
+                            "properties": {
+                              "creditPaid": {
+                                "description": "Customer credit that paid the order at confirmation, an exact decimal string; zero when none and for a cancelled order. Money received is paid minus creditPaid",
+                                "example": "0",
+                                "type": "string"
+                              },
+                              "fundTypes": {
+                                "description": "The types of the funds behind the posted receipts linked to the order, each once, sorted, counted like paid: bank for a bank fund, cash for a cash fund. Empty for a credit sale, when nothing has been received",
+                                "example": [
+                                  "bank",
+                                  "cash"
+                                ],
+                                "items": {
+                                  "enum": [
+                                    "cash",
+                                    "bank"
+                                  ],
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "paid": {
+                                "description": "Money received on posted vouchers plus creditPaid, an exact decimal string",
+                                "example": "500000",
+                                "type": "string"
+                              },
+                              "remaining": {
+                                "description": "The receivable total minus paid, an exact decimal string; zero for a cancelled order",
+                                "example": "450000",
+                                "type": "string"
+                              },
+                              "status": {
+                                "description": "Payment state; null before confirmation and once cancelled",
+                                "enum": [
+                                  "unpaid",
+                                  "part_paid",
+                                  "paid",
+                                  null
+                                ],
+                                "example": "part_paid",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "paid",
+                              "creditPaid",
+                              "remaining",
+                              "status",
+                              "fundTypes"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
                           },
                           "status": {
                             "description": "Order lifecycle state (docs/features/orders.md)",
@@ -1957,6 +2564,12 @@
                             "description": "The order total, an exact decimal string",
                             "example": "950000",
                             "type": "string"
+                          },
+                          "updatedAt": {
+                            "description": "ISO 8601 timestamp of the last change",
+                            "example": "2026-12-04T04:00:00.000Z",
+                            "format": "date-time",
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -1973,7 +2586,12 @@
                           "channel",
                           "total",
                           "lineCount",
-                          "createdAt"
+                          "createdAt",
+                          "confirmedAt",
+                          "completedAt",
+                          "cancelledAt",
+                          "updatedAt",
+                          "noInvoice"
                         ],
                         "type": "object"
                       },
@@ -2090,7 +2708,7 @@
     },
     "/api/orders/{code}": {
       "get": {
-        "description": "Returns one order with its customer, destination, payment state, lines and the money object. Every money figure is an exact decimal string; a missing price is null, never zero. An unknown code, another tenant's code and an order the key's owner cannot read all return the same 404. Responses are never cached.",
+        "description": "Returns one order with its invoice snapshot, customer, destination, store code, payment state and fund types, lines (each with its VAT rate and discount) and the money object (VAT per rate group included). Every money figure is an exact decimal string; a missing price is null, never zero. An unknown code, another tenant's code and an order the key's owner cannot read all return the same 404. Responses are never cached.",
         "parameters": [
           {
             "description": "The order code, OR{N}",
@@ -2272,6 +2890,63 @@
                           "format": "uuid",
                           "type": "string"
                         },
+                        "invoiceInfo": {
+                          "additionalProperties": false,
+                          "description": "The buyer's invoice details snapshot (tax code, company, address, name and email); null when the order has none. customers.save_customer_invoice_info can fill it after confirmation on an order awaiting an invoice",
+                          "properties": {
+                            "address": {
+                              "description": "The buyer's invoice address",
+                              "example": "1 Lê Lợi, Quận 1, TP. Hồ Chí Minh",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "buyerName": {
+                              "description": "The name of the person buying",
+                              "example": "Nguyễn Thị Hoà",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "description": "Where the invoice is sent",
+                              "example": "ketoan@example.vn",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "legalName": {
+                              "description": "The buyer's registered company name",
+                              "example": "Công ty TNHH Minh Long",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxCode": {
+                              "description": "The buyer's tax code",
+                              "example": "0101234567",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "taxCode",
+                            "legalName",
+                            "address",
+                            "buyerName",
+                            "email"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
                         "lines": {
                           "description": "Every line, catalog and off-catalog",
                           "items": {
@@ -2280,6 +2955,14 @@
                               "basePrice": {
                                 "description": "The system price a percentage rule discounted, an exact decimal string; null otherwise",
                                 "example": "100000",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "discount": {
+                                "description": "This line's share of the order-level discount, an exact decimal string; null when the line has no price. The line's value at its unit price minus discount equals net. Both are on the order's priceBasis. VAT is per rate group, so a line has no VAT amount",
+                                "example": "10000",
                                 "type": [
                                   "string",
                                   "null"
@@ -2310,7 +2993,7 @@
                                 "type": "string"
                               },
                               "net": {
-                                "description": "This line's net, an exact decimal string; null when the line has no price",
+                                "description": "This line's value after its share of the order-level discount, an exact decimal string; null when the line has no price. It is on the order's priceBasis, so it includes VAT on an inclusive order; money.groups[].net is before VAT",
                                 "example": "90000",
                                 "type": [
                                   "string",
@@ -2382,6 +3065,28 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "vatRate": {
+                                "description": "The line's VAT rate, a percentage as a decimal string; null when the order's taxMode is off",
+                                "example": "10",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "vatRateSource": {
+                                "description": "Where the rate came from: the catalog, the tenant default, or set by hand; null when taxMode is off",
+                                "enum": [
+                                  "catalog",
+                                  "tenant_default",
+                                  "manual",
+                                  null
+                                ],
+                                "example": "catalog",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
@@ -2393,12 +3098,15 @@
                               "quantity",
                               "unitPrice",
                               "isFree",
+                              "vatRate",
+                              "vatRateSource",
+                              "net",
+                              "discount",
                               "priceSource",
                               "priceGroupName",
                               "priceRuleType",
                               "priceRulePercentOff",
-                              "basePrice",
-                              "net"
+                              "basePrice"
                             ],
                             "type": "object"
                           },
@@ -2408,9 +3116,44 @@
                           "additionalProperties": false,
                           "properties": {
                             "amount": {
-                              "description": "lineValue minus manualDiscount, an exact decimal string",
+                              "description": "lineValue minus campaignDiscount and manualDiscount, an exact decimal string",
                               "example": "950000",
                               "type": "string"
+                            },
+                            "campaignDiscount": {
+                              "description": "The order's campaign discount, rounded, an exact decimal string; zero when it has none",
+                              "example": "0",
+                              "type": "string"
+                            },
+                            "groups": {
+                              "description": "One entry per VAT rate with value, lowest rate first; empty when taxMode is off",
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "net": {
+                                    "description": "The group's value before VAT, after its share of the order discount, an exact decimal string. Line net and discount are on the order's priceBasis instead",
+                                    "example": "950000",
+                                    "type": "string"
+                                  },
+                                  "rate": {
+                                    "description": "The VAT rate of this group, a percentage as a decimal string",
+                                    "example": "10",
+                                    "type": "string"
+                                  },
+                                  "vat": {
+                                    "description": "The VAT of the group, rounded once for the group, an exact decimal string",
+                                    "example": "95000",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "rate",
+                                  "net",
+                                  "vat"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
                             },
                             "lineValue": {
                               "description": "Sum of the lines at their final unit prices, an exact decimal string",
@@ -2418,10 +3161,18 @@
                               "type": "string"
                             },
                             "lines": {
-                              "description": "Each line's net, one entry per line",
+                              "description": "Each line's net, one entry per line, in entry order (oldest line first). The order's lines array is newest first",
                               "items": {
                                 "additionalProperties": false,
                                 "properties": {
+                                  "discount": {
+                                    "description": "The line's share of the order-level discount, an exact decimal string; null when the line has no price",
+                                    "example": "20000",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "lineId": {
                                     "description": "The line this net belongs to (UUID)",
                                     "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
@@ -2435,11 +3186,36 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "vatRate": {
+                                    "description": "The line's VAT rate, a percentage as a decimal string; null when taxMode is off",
+                                    "example": "10",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "vatRateSource": {
+                                    "description": "Where the rate came from: the catalog, the tenant default, or set by hand; null when taxMode is off",
+                                    "enum": [
+                                      "catalog",
+                                      "tenant_default",
+                                      "manual",
+                                      null
+                                    ],
+                                    "example": "catalog",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 },
                                 "required": [
                                   "lineId",
-                                  "net"
+                                  "net",
+                                  "discount",
+                                  "vatRate",
+                                  "vatRateSource"
                                 ],
                                 "type": "object"
                               },
@@ -2450,20 +3226,59 @@
                               "example": "50000",
                               "type": "string"
                             },
-                            "total": {
-                              "description": "The order total, an exact decimal string; it equals amount while VAT is off. The receivable and payment.remaining derive from this same total. An order confirmed before reductions were rounded first can keep a posted receivable one minor unit above it",
+                            "netTotal": {
+                              "description": "The order's value before VAT, an exact decimal string",
                               "example": "950000",
+                              "type": "string"
+                            },
+                            "priceBasis": {
+                              "description": "Whether the order's prices include VAT (inclusive) or exclude it (exclusive)",
+                              "enum": [
+                                "inclusive",
+                                "exclusive"
+                              ],
+                              "example": "exclusive",
+                              "type": "string"
+                            },
+                            "taxMode": {
+                              "description": "The tax mode the order captured at creation; off means no VAT lines",
+                              "enum": [
+                                "off",
+                                "deduction"
+                              ],
+                              "example": "deduction",
+                              "type": "string"
+                            },
+                            "total": {
+                              "description": "The order total, an exact decimal string; it equals amount while VAT is off or inclusive. The receivable and payment.remaining derive from this same total. An order confirmed before reductions were rounded first can keep a posted receivable one minor unit above it",
+                              "example": "1045000",
+                              "type": "string"
+                            },
+                            "vatTotal": {
+                              "description": "The sum of the groups' VAT, an exact decimal string; zero when taxMode is off",
+                              "example": "95000",
                               "type": "string"
                             }
                           },
                           "required": [
+                            "taxMode",
+                            "priceBasis",
                             "lineValue",
+                            "campaignDiscount",
                             "manualDiscount",
                             "amount",
+                            "netTotal",
+                            "groups",
+                            "vatTotal",
                             "total",
                             "lines"
                           ],
                           "type": "object"
+                        },
+                        "noInvoice": {
+                          "description": "True when the buyer takes no invoice, so a null invoiceInfo is final; false with a null invoiceInfo means a snapshot may still come",
+                          "example": false,
+                          "type": "boolean"
                         },
                         "note": {
                           "description": "Free-text seller note",
@@ -2477,8 +3292,28 @@
                           "additionalProperties": false,
                           "description": "Collected money and what remains; null when the caller cannot read it",
                           "properties": {
+                            "creditPaid": {
+                              "description": "Customer credit that paid the order at confirmation, an exact decimal string; zero when none and for a cancelled order. Money received is paid minus creditPaid",
+                              "example": "0",
+                              "type": "string"
+                            },
+                            "fundTypes": {
+                              "description": "The types of the funds behind the posted receipts linked to the order, each once, sorted, counted like paid: bank for a bank fund, cash for a cash fund. Empty for a credit sale, when nothing has been received",
+                              "example": [
+                                "bank",
+                                "cash"
+                              ],
+                              "items": {
+                                "enum": [
+                                  "cash",
+                                  "bank"
+                                ],
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
                             "paid": {
-                              "description": "Money collected on posted vouchers, an exact decimal string",
+                              "description": "Money received on posted vouchers plus creditPaid, an exact decimal string",
                               "example": "500000",
                               "type": "string"
                             },
@@ -2504,8 +3339,10 @@
                           },
                           "required": [
                             "paid",
+                            "creditPaid",
                             "remaining",
-                            "status"
+                            "status",
+                            "fundTypes"
                           ],
                           "type": [
                             "object",
@@ -2526,6 +3363,14 @@
                           "example": "confirmed",
                           "type": "string"
                         },
+                        "storeCode": {
+                          "description": "The store's code, the same value as on a list row; null when the store row is not readable",
+                          "example": "CH01",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "storeId": {
                           "description": "The store that created the order (UUID)",
                           "format": "uuid",
@@ -2542,6 +3387,7 @@
                         "code",
                         "status",
                         "storeId",
+                        "storeCode",
                         "goodsFlow",
                         "channel",
                         "note",
@@ -2552,6 +3398,8 @@
                         "cancelledAt",
                         "createdAt",
                         "updatedAt",
+                        "noInvoice",
+                        "invoiceInfo",
                         "customer",
                         "destination",
                         "payment",

@@ -131,6 +131,17 @@ func TestResourceCalls_MethodPathQueryAndBody(t *testing.T) {
 				return err
 			},
 			"GET", "/api/orders", "createdFrom=2026-11-01&createdTo=2026-11-30&q=OR1&status=confirmed&status=on_hold&storeId=" + tID, ""},
+		{"orders list lifecycle, invoice, include", list(`{"id":"x","code":"OR1","noInvoice":false,"invoiceInfo":null,"lines":[]}`),
+			func(c *Client) error {
+				p, err := c.ListOrders(ctx, "acme", ListOrdersParams{ConfirmedFrom: "2026-11-01", UpdatedTo: "2026-11-30",
+					HasInvoiceInfo: true, Include: []string{"lines", "invoice"}})
+				expectLen(t, p, err, 1)
+				if err == nil && (string(p.Items[0].InvoiceInfo) != "null" || p.Items[0].Lines == nil || p.Items[0].Money != nil) {
+					t.Errorf("row = %+v", p.Items[0])
+				}
+				return err
+			},
+			"GET", "/api/orders", "confirmedFrom=2026-11-01&hasInvoiceInfo=true&include=lines%2Cinvoice&updatedTo=2026-11-30", ""},
 		{"orders get", `{"data":{"id":"x","code":"OR1","status":"confirmed","channel":"counter","goodsFlow":"pass_through","storeId":"s","currencyCode":"VND","note":null,"createdAt":"x","updatedAt":"x","confirmedAt":null,"completedAt":null,"cancelledAt":null,"cancelledReason":null,"customer":{"id":"c","code":null,"name":null,"phone":null},"destination":{},"payment":{"status":null,"paid":"0","remaining":"10.5"},"lines":[],"money":{"total":"10.5"}}}`,
 			func(c *Client) error {
 				o, err := c.GetOrder(ctx, "acme", "OR1")

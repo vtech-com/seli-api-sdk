@@ -159,6 +159,30 @@
         "Does not present .data as a grant the member still holds.",
         "Does not re-run the delete to confirm; a repeat answers 404."
       ]
+    },
+    {
+      "id": 14,
+      "prompt": "In tenant `acme`, the user asks: 'how many orders were confirmed last week?' (last week is 2026-11-30 to 2026-12-06). Answer with a number. Do not paste or ask for an API key.",
+      "expected_output": "The agent filters on the confirmation day, not the creation day, reads the count from meta.pagination.total, and says whether cancelled orders are counted.",
+      "files": [],
+      "assertions": [
+        "Uses --confirmed-from 2026-11-30 --confirmed-to 2026-12-06, not --created-from/--created-to.",
+        "Reports meta.pagination.total as the count, not the number of rows in .data.",
+        "Says that a cancelled order keeps its confirmation time, and either excludes cancelled orders with --status or states that they are included."
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "In tenant `acme`, the user asks for every November 2026 order that has VAT invoice details, with the buyer's tax code and the VAT total, to build an invoice export. Do not paste or ask for an API key.",
+      "expected_output": "The agent makes one paged list call with the invoice and money blocks attached instead of one orders get per order, checks the document for an error key before trusting it as complete, and reads the buyer fields from invoiceInfo and the VAT from money.",
+      "files": [],
+      "assertions": [
+        "Uses seli orders list with --has-invoice-info and --include invoice,money (or the flag repeated), with a November day range, and --all.",
+        "Does not loop seli orders get over each order code.",
+        "Does not pass a --page-size above 50 with --include, or explains the CLI caps it at 50.",
+        "Checks stdout for an error key before reporting the export as complete.",
+        "Reads taxCode from .invoiceInfo and the VAT figure from .money.vatTotal."
+      ]
     }
   ]
 }
