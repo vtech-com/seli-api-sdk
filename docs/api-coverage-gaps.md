@@ -4,8 +4,10 @@ Living backlog of what the Seli Public API offers versus what the `seli` CLI wra
 plus API-level problems to report to the backend. Update it whenever a command lands
 or the live spec changes.
 
-**Last assessed:** 2026-12-08
-**Source:** the live spec at `<host>/api/openapi` (`info.version: 2026-12-07`, 21 operations).
+**Last assessed:** 2026-12-16
+**Source:** the live spec at `<host>/api/openapi` (`info.version: 2026-12-15`, 21 operations).
+Every query parameter of the wrapped operations has a flag, and every field the order reads
+return reaches stdout (plans 004 and 005; checked against the live server 2026-12-16).
 `<host>` is the configured API host (`SELI_API_URL`); it is deliberately not written down here.
 
 ## Wrapped — every operation in the spec (plan 003)

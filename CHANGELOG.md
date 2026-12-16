@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `orders list` takes the 2026-12-15 API's issue-day filters (plan 005):
+  `--issued-from/--issued-to` bound the day an order's goods first left the warehouse.
+- The `seli-api` skill routes "which orders left the warehouse" and "who sold this order /
+  how much has shipped" requests, with evals for the issue-day filter and a null goods block.
+
+### Fixed
+
+- `orders list` rows and `orders get` no longer drop the fields the 2026-12-15 API added:
+  rows and the detail carry `issuedAt`; the detail carries `createdBy`, `participants` and
+  `goods` (goods-issue requests, per-line ordered/allocated/issued/unallocated units, and
+  outbounds). A null `createdBy` or `goods` stays `null` on stdout.
+
 ## [0.3.0] — 2026-12-11
 
 ### Added

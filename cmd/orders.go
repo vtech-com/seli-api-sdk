@@ -30,6 +30,7 @@ var (
 	ordersListSearch      string
 	ordersListLifecycle   = map[string]*string{ // flag name → value, for the lifecycle-day bounds
 		"confirmed-from": new(string), "confirmed-to": new(string),
+		"issued-from": new(string), "issued-to": new(string),
 		"completed-from": new(string), "completed-to": new(string),
 		"cancelled-from": new(string), "cancelled-to": new(string),
 		"updated-from": new(string), "updated-to": new(string),
@@ -74,6 +75,7 @@ USAGE
   seli orders list [--tenant <code>] [--status <state> ...] [--store-id <uuid>]
                    [--created-from D] [--created-to D]
                    [--confirmed-from D] [--confirmed-to D]
+                   [--issued-from D] [--issued-to D]
                    [--completed-from D] [--completed-to D]
                    [--cancelled-from D] [--cancelled-to D]
                    [--updated-from D] [--updated-to D]
@@ -100,17 +102,21 @@ FLAGS
 
   --confirmed-from YYYY-MM-DD
   --confirmed-to YYYY-MM-DD
+  --issued-from YYYY-MM-DD
+  --issued-to YYYY-MM-DD
   --completed-from YYYY-MM-DD
   --completed-to YYYY-MM-DD
   --cancelled-from YYYY-MM-DD
   --cancelled-to YYYY-MM-DD
   --updated-from YYYY-MM-DD
   --updated-to YYYY-MM-DD
-      Inclusive bounds on the day the order was confirmed, completed,
-      cancelled or last changed, in the tenant's timezone. An order with no
-      such time never matches that bound (a never-confirmed order is excluded
-      by either confirmation bound). A cancelled order keeps its confirmedAt:
-      add --status to drop it. Paging over a day still being confirmed can
+      Inclusive bounds on the day the order was confirmed, issued (its goods
+      first left the warehouse), completed, cancelled or last changed, in the
+      tenant's timezone. An order with no such time never matches that bound
+      (a never-confirmed order is excluded by either confirmation bound; an
+      order whose goods have not left is excluded by either issue bound). A
+      cancelled or on-hold order keeps its confirmedAt and issuedAt: add
+      --status to drop it. Paging over a day still being confirmed can
       shift between pages, so export closed days. A malformed day exits 5.
 
   --has-invoice-info
@@ -143,7 +149,7 @@ OUTPUT
             "customerId": "…", "customerCode": "C-77", "customerName": "…",
             "customerPhone": null, "lineCount": 3, "total": "1250000.5",
             "createdAt": "2026-11-20T03:12:00.000Z",
-            "updatedAt": "…", "confirmedAt": "…",
+            "updatedAt": "…", "confirmedAt": "…", "issuedAt": null,
             "completedAt": null, "cancelledAt": null, "noInvoice": false }
         ],
         "meta": {
@@ -174,6 +180,7 @@ OUTPUT
 			return api.ListOrdersParams{PageParams: pp, Status: ordersListStatus, StoreID: ordersListStoreID,
 				CreatedFrom: ordersListCreatedFrom, CreatedTo: ordersListCreatedTo, Q: ordersListSearch,
 				ConfirmedFrom: day("confirmed-from"), ConfirmedTo: day("confirmed-to"),
+				IssuedFrom: day("issued-from"), IssuedTo: day("issued-to"),
 				CompletedFrom: day("completed-from"), CompletedTo: day("completed-to"),
 				CancelledFrom: day("cancelled-from"), CancelledTo: day("cancelled-to"),
 				UpdatedFrom: day("updated-from"), UpdatedTo: day("updated-to"),
@@ -193,7 +200,7 @@ var ordersGetCmd = &cobra.Command{
 	Use:   "get <code>",
 	Short: "Get an order by code",
 	Long: `Get one order with its invoice snapshot, customer, destination, payment,
-lines and money.
+lines, money, creator, credited members and goods state.
 
 PURPOSE
   Call GET /api/orders/{code}. An unknown code, another tenant's code and an
@@ -218,13 +225,29 @@ OUTPUT
   vatTotal). noInvoice true means the buyer asked for no invoice;
   invoiceInfo null means the order holds no invoice snapshot.
 
+  issuedAt is when the goods first left the warehouse; null until they do,
+  and kept if the order is later put on hold or cancelled.
+  createdBy is { membershipId, name }; null means a system or agent write,
+  not an unknown creator. participants lists the members credited with the
+  order (relation sales, then referrer); [] means nobody is credited.
+  goods is the goods state, passed through as the API sends it:
+  passThrough (true when the goods do not leave through a warehouse; then
+  requests, lines and outbounds are empty by design), allocationState,
+  girStatus (the live goods-issue request), requests (every goods-issue
+  request, cancelled ones included, newest first), lines (per catalog line:
+  ordered, allocated, issued, unallocated) and outbounds (code,
+  shipmentCode, status, warehouseCode, totalQuantity). goods null means
+  the order is not confirmed yet, has no goods card, or the key's owner
+  cannot read it: it does NOT mean the order has no goods.
+
       {
         "data": {
           "id": "…", "code": "OR1042", "status": "confirmed",
           "channel": "counter", "goodsFlow": "pass_through", "storeId": "…",
           "storeCode": "S01", "currencyCode": "VND", "note": null,
           "createdAt": "…", "updatedAt": "…", "confirmedAt": "…",
-          "completedAt": null, "cancelledAt": null, "cancelledReason": null,
+          "issuedAt": "…", "completedAt": null, "cancelledAt": null,
+          "cancelledReason": null,
           "noInvoice": false,
           "invoiceInfo": { "buyerName": "…", "legalName": "…", "taxCode": "…",
                            "address": "…", "email": null },
@@ -238,7 +261,17 @@ OUTPUT
                      "campaignDiscount": "0", "taxMode": "…", "priceBasis": "…",
                      "netTotal": "…", "vatTotal": "…", "total": "…",
                      "groups": [ { "rate": "…", "net": "…", "vat": "…" } ],
-                     "lines": [ … ] }
+                     "lines": [ … ] },
+          "createdBy": { "membershipId": "…", "name": "…" },
+          "participants": [ { "membershipId": "…", "name": "…", "relation": "sales" } ],
+          "goods": { "passThrough": false, "allocationState": "allocated",
+                     "girStatus": "in_progress",
+                     "requests": [ { "code": "GIR-000012", "status": "in_progress", … } ],
+                     "lines": [ { "lineId": "…", "ordered": 10, "allocated": 5,
+                                  "issued": 4, "unallocated": 1 } ],
+                     "outbounds": [ { "code": "OB-123", "shipmentCode": "OUT-1042",
+                                      "status": "…", "warehouseCode": "…",
+                                      "totalQuantity": 5 } ] }
         },
         "meta": { "tenant": "acme", "tenant_source": "flag" }
       }
@@ -264,7 +297,7 @@ func init() {
 	f.StringVar(&ordersListCreatedFrom, "created-from", "", "inclusive lower bound on creation day (YYYY-MM-DD)")
 	f.StringVar(&ordersListCreatedTo, "created-to", "", "inclusive upper bound on creation day (YYYY-MM-DD)")
 	f.StringVar(&ordersListSearch, "search", "", "match order code or customer name")
-	for _, name := range []string{"confirmed", "completed", "cancelled", "updated"} {
+	for _, name := range []string{"confirmed", "issued", "completed", "cancelled", "updated"} {
 		f.StringVar(ordersListLifecycle[name+"-from"], name+"-from", "", "inclusive lower bound on "+name+" day (YYYY-MM-DD)")
 		f.StringVar(ordersListLifecycle[name+"-to"], name+"-to", "", "inclusive upper bound on "+name+" day (YYYY-MM-DD)")
 	}
