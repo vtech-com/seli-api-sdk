@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-16
+
 ### Added
 
 - `orders list` takes the 2026-12-15 API's issue-day filters (plan 005):
