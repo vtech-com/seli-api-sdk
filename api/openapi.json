@@ -180,7 +180,7 @@
   "info": {
     "description": "Seli Platform Public API — first-party REST surface. All endpoints require a valid ssk_ key and X-Tenant-Code header unless otherwise noted. The spec itself is public (no auth) and carries no tenant data, key, or JWT.",
     "title": "Platform API",
-    "version": "2026-12-10"
+    "version": "2026-12-15"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1742,7 +1742,7 @@
     },
     "/api/orders": {
       "get": {
-        "description": "Returns the orders the key's owner can read in the tenant, newest first by created_at then id. Every filter narrows the RLS-visible set; none widens it. `total` is the order total from the same derivation as the detail's money object. Filters on the confirmation, completion, cancellation and last-change days combine with AND; an order with no such time never matches that filter. With `include`, each order also carries its lines, invoice snapshot, payment and money object, each exactly as the detail has it, so a VAT invoice export needs one call per page. A cancelled order keeps its confirmedAt: filter by status to drop it. Paging over a day still being confirmed can shift, so export closed days. Responses are never cached.",
+        "description": "Returns the orders the key's owner can read in the tenant, newest first by created_at then id. Every filter narrows the RLS-visible set; none widens it. `total` is the order total from the same derivation as the detail's money object. Filters on the confirmation, issue, completion, cancellation and last-change days combine with AND. The issue day is when the order's goods first left the warehouse. An order with no such time never matches that filter. With `include`, each order also carries its lines, invoice snapshot, payment and money object, each exactly as the detail has it, so a VAT invoice export needs one call per page. A cancelled order keeps its confirmedAt: filter by status to drop it. Paging over a day still being confirmed can shift, so export closed days. Responses are never cached.",
         "parameters": [
           {
             "description": "Page number (1-based, default: 1)",
@@ -1850,67 +1850,89 @@
             }
           },
           {
-            "description": "Inclusive lower bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches a completion bound",
+            "description": "Inclusive lower bound on the issue day in the tenant's timezone (YYYY-MM-DD). An order with no issue time never matches this bound",
+            "in": "query",
+            "name": "issuedFrom",
+            "required": false,
+            "schema": {
+              "description": "Inclusive lower bound on the issue day in the tenant's timezone (YYYY-MM-DD). An order with no issue time never matches this bound",
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive upper bound on the issue day in the tenant's timezone (YYYY-MM-DD). An order with no issue time never matches this bound",
+            "in": "query",
+            "name": "issuedTo",
+            "required": false,
+            "schema": {
+              "description": "Inclusive upper bound on the issue day in the tenant's timezone (YYYY-MM-DD). An order with no issue time never matches this bound",
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive lower bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches this bound",
             "in": "query",
             "name": "completedFrom",
             "required": false,
             "schema": {
-              "description": "Inclusive lower bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches a completion bound",
+              "description": "Inclusive lower bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches this bound",
               "example": "2026-11-01",
               "type": "string"
             }
           },
           {
-            "description": "Inclusive upper bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches a completion bound",
+            "description": "Inclusive upper bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches this bound",
             "in": "query",
             "name": "completedTo",
             "required": false,
             "schema": {
-              "description": "Inclusive upper bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches a completion bound",
+              "description": "Inclusive upper bound on the completion day in the tenant's timezone (YYYY-MM-DD). An order with no completion time never matches this bound",
               "example": "2026-11-30",
               "type": "string"
             }
           },
           {
-            "description": "Inclusive lower bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches a cancellation bound",
+            "description": "Inclusive lower bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches this bound",
             "in": "query",
             "name": "cancelledFrom",
             "required": false,
             "schema": {
-              "description": "Inclusive lower bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches a cancellation bound",
+              "description": "Inclusive lower bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches this bound",
               "example": "2026-11-01",
               "type": "string"
             }
           },
           {
-            "description": "Inclusive upper bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches a cancellation bound",
+            "description": "Inclusive upper bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches this bound",
             "in": "query",
             "name": "cancelledTo",
             "required": false,
             "schema": {
-              "description": "Inclusive upper bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches a cancellation bound",
+              "description": "Inclusive upper bound on the cancellation day in the tenant's timezone (YYYY-MM-DD). An order with no cancellation time never matches this bound",
               "example": "2026-11-30",
               "type": "string"
             }
           },
           {
-            "description": "Inclusive lower bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches a last-change bound",
+            "description": "Inclusive lower bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches this bound",
             "in": "query",
             "name": "updatedFrom",
             "required": false,
             "schema": {
-              "description": "Inclusive lower bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches a last-change bound",
+              "description": "Inclusive lower bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches this bound",
               "example": "2026-11-01",
               "type": "string"
             }
           },
           {
-            "description": "Inclusive upper bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches a last-change bound",
+            "description": "Inclusive upper bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches this bound",
             "in": "query",
             "name": "updatedTo",
             "required": false,
             "schema": {
-              "description": "Inclusive upper bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches a last-change bound",
+              "description": "Inclusive upper bound on the last-change day in the tenant's timezone (YYYY-MM-DD). An order with no last-change time never matches this bound",
               "example": "2026-11-30",
               "type": "string"
             }
@@ -2128,6 +2150,15 @@
                             ],
                             "type": [
                               "object",
+                              "null"
+                            ]
+                          },
+                          "issuedAt": {
+                            "description": "When the order's goods first left the warehouse: the warehouse's reported time, or Seli's record of it when earlier; null until they do. Kept when the order is later put on hold or cancelled",
+                            "example": "2026-12-03T08:00:00.000Z",
+                            "format": "date-time",
+                            "type": [
+                              "string",
                               "null"
                             ]
                           },
@@ -2588,6 +2619,7 @@
                           "lineCount",
                           "createdAt",
                           "confirmedAt",
+                          "issuedAt",
                           "completedAt",
                           "cancelledAt",
                           "updatedAt",
@@ -2708,7 +2740,7 @@
     },
     "/api/orders/{code}": {
       "get": {
-        "description": "Returns one order with its invoice snapshot, customer, destination, store code, payment state and fund types, lines (each with its VAT rate and discount) and the money object (VAT per rate group included). Every money figure is an exact decimal string; a missing price is null, never zero. An unknown code, another tenant's code and an order the key's owner cannot read all return the same 404. Responses are never cached.",
+        "description": "Returns one order with its invoice snapshot, customer, destination, store code, payment state and fund types, lines (each with its VAT rate and discount) and the money object (VAT per rate group included). It also names who created the order (createdBy), who is credited with it (participants: sales, then referrer) and its goods state (goods: the goods-issue requests, each line's ordered, allocated, issued and unallocated units, and the outbounds). goods is null before confirmation. Every money figure is an exact decimal string; a missing price is null, never zero. An unknown code, another tenant's code and an order the key's owner cannot read all return the same 404. Responses are never cached.",
         "parameters": [
           {
             "description": "The order code, OR{N}",
@@ -2784,6 +2816,34 @@
                           "description": "ISO 8601 timestamp when the order was created",
                           "format": "date-time",
                           "type": "string"
+                        },
+                        "createdBy": {
+                          "additionalProperties": false,
+                          "description": "Who created the order; null when the creator holds no membership in the tenant (a system or agent write)",
+                          "properties": {
+                            "membershipId": {
+                              "description": "The member's membership in the order's tenant (UUID)",
+                              "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "description": "The member's display name; null when no name source knows the member",
+                              "example": "Trần Văn An",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "membershipId",
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
                         },
                         "currencyCode": {
                           "description": "ISO 4217 currency of every money field",
@@ -2877,6 +2937,192 @@
                             "null"
                           ]
                         },
+                        "goods": {
+                          "additionalProperties": false,
+                          "description": "The order's goods state; null before confirmation, when the order has no goods card yet, and when the caller cannot read it",
+                          "properties": {
+                            "allocationState": {
+                              "description": "allocated once any unit is in flight or issued; null for a pass-through or cancelled order",
+                              "enum": [
+                                "not_allocated",
+                                "allocated",
+                                null
+                              ],
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "girStatus": {
+                              "description": "The state of the order's live goods-issue request; null when it has none",
+                              "enum": [
+                                "draft",
+                                "in_progress",
+                                "done",
+                                "cancelled",
+                                null
+                              ],
+                              "example": "in_progress",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lines": {
+                              "description": "One entry per catalog line, with its four quantities; an off-catalog line has no goods",
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "allocated": {
+                                    "description": "Units in outbounds that are still moving (draft, pending, processing or packed)",
+                                    "example": 5,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "issued": {
+                                    "description": "Units the warehouse issued",
+                                    "example": 4,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "lineId": {
+                                    "description": "The order line (UUID); matches lines[].lineId",
+                                    "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "ordered": {
+                                    "description": "Units ordered on the line",
+                                    "example": 10,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "unallocated": {
+                                    "description": "ordered minus allocated minus issued, never below zero; units no outbound covers",
+                                    "example": 1,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "lineId",
+                                  "ordered",
+                                  "allocated",
+                                  "issued",
+                                  "unallocated"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "outbounds": {
+                              "description": "The outbounds of the order's live request, oldest first; a cancelled request's outbounds are left out",
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "code": {
+                                    "description": "Seli's outbound code",
+                                    "example": "OB-123",
+                                    "type": "string"
+                                  },
+                                  "shipmentCode": {
+                                    "description": "The warehouse system's shipment code; null until the warehouse has accepted the outbound",
+                                    "example": "OUT-1042",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "status": {
+                                    "description": "The outbound's state",
+                                    "enum": [
+                                      "draft",
+                                      "pending",
+                                      "processing",
+                                      "packed",
+                                      "issued",
+                                      "cancelled"
+                                    ],
+                                    "example": "processing",
+                                    "type": "string"
+                                  },
+                                  "totalQuantity": {
+                                    "description": "Units requested on the outbound, over all its lines",
+                                    "example": 5,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "warehouseCode": {
+                                    "description": "The warehouse the goods leave from",
+                                    "example": "WH-A",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "warehouseCode",
+                                  "status",
+                                  "shipmentCode",
+                                  "totalQuantity"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "passThrough": {
+                              "description": "True when the goods do not leave through a warehouse; requests, lines and outbounds are then empty",
+                              "type": "boolean"
+                            },
+                            "requests": {
+                              "description": "Every goods-issue request of the order, cancelled ones included, newest first",
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "code": {
+                                    "description": "The goods-issue request's code",
+                                    "example": "GIR-000012",
+                                    "type": "string"
+                                  },
+                                  "createdAt": {
+                                    "description": "ISO 8601 timestamp when the request was opened",
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "description": "The request's state",
+                                    "enum": [
+                                      "draft",
+                                      "in_progress",
+                                      "done",
+                                      "cancelled"
+                                    ],
+                                    "example": "in_progress",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "status",
+                                  "createdAt"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "passThrough",
+                            "allocationState",
+                            "girStatus",
+                            "requests",
+                            "lines",
+                            "outbounds"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
                         "goodsFlow": {
                           "description": "Whether goods leave through a warehouse",
                           "enum": [
@@ -2944,6 +3190,14 @@
                           ],
                           "type": [
                             "object",
+                            "null"
+                          ]
+                        },
+                        "issuedAt": {
+                          "description": "When the order's goods first left the warehouse: the warehouse's reported time, or Seli's record of it when earlier; null until they do",
+                          "format": "date-time",
+                          "type": [
+                            "string",
                             "null"
                           ]
                         },
@@ -3288,6 +3542,44 @@
                             "null"
                           ]
                         },
+                        "participants": {
+                          "description": "The members credited with the order, sales before referrer, then by name; empty when none",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "membershipId": {
+                                "description": "The member's membership in the order's tenant (UUID)",
+                                "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "The member's display name; null when no name source knows the member",
+                                "example": "Trần Văn An",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "relation": {
+                                "description": "sales: who sold the order. referrer: who referred the buyer",
+                                "enum": [
+                                  "sales",
+                                  "referrer"
+                                ],
+                                "example": "sales",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "membershipId",
+                              "name",
+                              "relation"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
                         "payment": {
                           "additionalProperties": false,
                           "description": "Collected money and what remains; null when the caller cannot read it",
@@ -3394,6 +3686,7 @@
                         "currencyCode",
                         "cancelledReason",
                         "confirmedAt",
+                        "issuedAt",
                         "completedAt",
                         "cancelledAt",
                         "createdAt",
@@ -3404,7 +3697,10 @@
                         "destination",
                         "payment",
                         "money",
-                        "lines"
+                        "lines",
+                        "createdBy",
+                        "participants",
+                        "goods"
                       ],
                       "type": "object"
                     }

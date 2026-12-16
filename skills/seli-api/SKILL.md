@@ -13,7 +13,9 @@ description: >
   "who's on this tenant", "look up this member by email", "what can this person do",
   "give her the Store Manager role at the Hanoi store", "suspend him at that store",
   "find order OR1042", "how many orders were confirmed last week", "pull last month's
-  orders with their VAT invoice details", "print the shipping label for WB-1024", "set the default tenant", "log in to Seli". A request about any
+  orders with their VAT invoice details", "which orders left the warehouse yesterday",
+  "who sold OR1042 and how much of it has shipped", "print the shipping label for
+  WB-1024", "set the default tenant", "log in to Seli". A request about any
   other Seli domain still belongs here: use this skill to discover the live command
   surface (`seli --help`) and report an accurate gap instead of guessing raw API calls or
   assuming the capability doesn't exist anywhere. Also the reference for how the CLI
