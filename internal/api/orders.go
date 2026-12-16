@@ -27,6 +27,7 @@ type OrderSummary struct {
 	CreatedAt     string  `json:"createdAt"`
 	UpdatedAt     string  `json:"updatedAt"`
 	ConfirmedAt   *string `json:"confirmedAt"`
+	IssuedAt      *string `json:"issuedAt"` // goods first left the warehouse; null until then
 	CompletedAt   *string `json:"completedAt"`
 	CancelledAt   *string `json:"cancelledAt"`
 	NoInvoice     bool    `json:"noInvoice"`
@@ -58,6 +59,7 @@ type Order struct {
 	CreatedAt       string          `json:"createdAt"`
 	UpdatedAt       string          `json:"updatedAt"`
 	ConfirmedAt     *string         `json:"confirmedAt"`
+	IssuedAt        *string         `json:"issuedAt"`
 	CompletedAt     *string         `json:"completedAt"`
 	CancelledAt     *string         `json:"cancelledAt"`
 	CancelledReason *string         `json:"cancelledReason"`
@@ -68,6 +70,13 @@ type Order struct {
 	Payment         json.RawMessage `json:"payment"`
 	Lines           json.RawMessage `json:"lines"`
 	Money           json.RawMessage `json:"money"`
+
+	// createdBy and goods are null with a meaning (a system write; not
+	// confirmed, no goods card, or unreadable), so they carry no omitempty:
+	// a raw null must reach stdout as null, not vanish.
+	CreatedBy    json.RawMessage `json:"createdBy"`
+	Participants json.RawMessage `json:"participants"`
+	Goods        json.RawMessage `json:"goods"`
 }
 
 // ListOrdersParams are the GET /api/orders query parameters.
@@ -81,6 +90,7 @@ type ListOrdersParams struct {
 
 	// Inclusive YYYY-MM-DD bounds on the lifecycle days, in the tenant's timezone.
 	ConfirmedFrom, ConfirmedTo string
+	IssuedFrom, IssuedTo       string
 	CompletedFrom, CompletedTo string
 	CancelledFrom, CancelledTo string
 	UpdatedFrom, UpdatedTo     string
@@ -110,6 +120,7 @@ func (c *Client) ListOrders(ctx context.Context, tenant string, p ListOrdersPara
 	for k, v := range map[string]string{
 		"storeId": p.StoreID, "createdFrom": p.CreatedFrom, "createdTo": p.CreatedTo, "q": p.Q,
 		"confirmedFrom": p.ConfirmedFrom, "confirmedTo": p.ConfirmedTo,
+		"issuedFrom": p.IssuedFrom, "issuedTo": p.IssuedTo,
 		"completedFrom": p.CompletedFrom, "completedTo": p.CompletedTo,
 		"cancelledFrom": p.CancelledFrom, "cancelledTo": p.CancelledTo,
 		"updatedFrom": p.UpdatedFrom, "updatedTo": p.UpdatedTo,

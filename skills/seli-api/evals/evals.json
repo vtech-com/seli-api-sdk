@@ -183,6 +183,29 @@
         "Checks stdout for an error key before reporting the export as complete.",
         "Reads taxCode from .invoiceInfo and the VAT figure from .money.vatTotal."
       ]
+    },
+    {
+      "id": 16,
+      "prompt": "In tenant `acme`, the user asks: 'how many orders left the warehouse between 2026-12-01 and 2026-12-15?' Answer with a number. Do not paste or ask for an API key.",
+      "expected_output": "The agent filters on the issue day, not the confirmation or completion day, and reads the count from meta.pagination.total.",
+      "files": [],
+      "assertions": [
+        "Uses seli orders list --issued-from 2026-12-01 --issued-to 2026-12-15, not --confirmed-*/--completed-* or --created-*.",
+        "Reports meta.pagination.total as the count, not the number of rows in .data.",
+        "Says that an order keeps its issue time when later put on hold or cancelled, and either excludes those with --status or states that they are included."
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "In tenant `acme`, the user asks: 'who sold order OR1042, and how much of it has shipped?' The order's goods field comes back null. Do not paste or ask for an API key.",
+      "expected_output": "The agent reads the salesperson from participants and the goods state from goods, and does not read a null goods block as 'nothing to ship' or 'nothing shipped'.",
+      "files": [],
+      "assertions": [
+        "Uses seli orders get OR1042, not seli delivery or a raw HTTP call.",
+        "Names the salesperson from the participants entry with relation sales, or says none is credited when participants is empty.",
+        "Explains goods null as not confirmed yet, no goods card, or not readable by the key, not as an order with no goods.",
+        "Does not invent shipped quantities."
+      ]
     }
   ]
 }

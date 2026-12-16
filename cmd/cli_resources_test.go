@@ -65,6 +65,8 @@ func TestNewCommands_SendTheSpecRequest(t *testing.T) {
 			"--cancelled-from", "2026-11-03", "--cancelled-to", "2026-11-28", "--updated-from", "2026-11-04", "--updated-to", "2026-11-27",
 			"--has-invoice-info", "--include", "lines,invoice", "--include", "lines"}, list(""), "GET", "/api/orders",
 			"cancelledFrom=2026-11-03&cancelledTo=2026-11-28&completedFrom=2026-11-02&completedTo=2026-11-29&confirmedFrom=2026-11-01&confirmedTo=2026-11-30&hasInvoiceInfo=true&include=lines%2Cinvoice&page=1&pageSize=20&updatedFrom=2026-11-04&updatedTo=2026-11-27", "", ""},
+		{"orders list issue day", []string{"orders", "list", "--issued-from", "2026-12-01", "--issued-to", "2026-12-15"}, list(""), "GET", "/api/orders",
+			"issuedFrom=2026-12-01&issuedTo=2026-12-15&page=1&pageSize=20", "", ""},
 		{"orders get", []string{"orders", "get", "OR1042"}, `{"data":{"id":"x","code":"OR1042","status":"confirmed","channel":"counter","goodsFlow":"pass_through","storeId":"s","currencyCode":"VND","note":null,"createdAt":"x","updatedAt":"x","confirmedAt":null,"completedAt":null,"cancelledAt":null,"cancelledReason":null,"customer":{},"destination":{},"payment":{},"lines":[],"money":{}}}`, "GET", "/api/orders/OR1042", "", "", ""},
 		{"delivery get", []string{"delivery", "get", "WB-1024"}, `{"data":{"id":"x","code":"WB-1024","orderCode":"OR1","outboundId":null,"direction":"outbound","type":"delivery","status":"x","feePayer":null,"codAmount":null,"declaredValue":null,"estimatedFee":null,"currencyCode":"VND","note":null,"sender":{"name":null,"phone":null,"address":null},"recipient":{"name":null,"phone":null,"address":null},"createdAt":"x","updatedAt":"x"}}`, "GET", "/api/delivery/WB-1024", "", "", ""},
 		{"delivery label bare", []string{"delivery", "label", "WB-1024"}, linkBody, "POST", "/api/delivery/WB-1024/label/100x150", "", "", ""},
@@ -295,5 +297,52 @@ func TestOrders_NewFieldsReachStdout(t *testing.T) {
 	}
 	if inv, _ := d["invoiceInfo"].(map[string]any); inv["taxCode"] != "0101" {
 		t.Errorf("invoiceInfo = %v", d["invoiceInfo"])
+	}
+}
+
+// The fields the 2026-12-15 spec added reach stdout, and the nulls that carry
+// a meaning (issuedAt, createdBy, goods) stay null instead of vanishing.
+func TestOrders_IssueDayAndGoodsReachStdout(t *testing.T) {
+	t.Parallel()
+	api := newFakeAPI(t, reply(strings.Replace(pagedList, "%s", `{"id":"a","code":"OR1","issuedAt":"2026-12-03T08:00:00.000Z"}`, 1)))
+	res := cliRun(t, "", okEnv(api), "orders", "list", "--tenant", "acme")
+	data, _ := res.doc(t)["data"].([]any)
+	if len(data) != 1 || data[0].(map[string]any)["issuedAt"] != "2026-12-03T08:00:00.000Z" {
+		t.Fatalf("data = %v", data)
+	}
+
+	api = newFakeAPI(t, reply(`{"data":{"id":"x","code":"OR1","issuedAt":"i",`+
+		`"createdBy":{"membershipId":"m","name":"An"},`+
+		`"participants":[{"membershipId":"m","name":"An","relation":"sales"}],`+
+		`"goods":{"allocationState":"allocated","girStatus":"in_progress","lines":[{"lineId":"l","ordered":10,"allocated":5,"issued":4,"unallocated":1}],"outbounds":[{"code":"OB-1","shipmentCode":null,"status":"packed"}]}}}`))
+	res = cliRun(t, "", okEnv(api), "orders", "get", "OR1", "--tenant", "acme")
+	d := obj(t, res.doc(t), "data")
+	if d["issuedAt"] != "i" {
+		t.Errorf("issuedAt = %v", d["issuedAt"])
+	}
+	if cb, _ := d["createdBy"].(map[string]any); cb["name"] != "An" {
+		t.Errorf("createdBy = %v", d["createdBy"])
+	}
+	if ps, _ := d["participants"].([]any); len(ps) != 1 || ps[0].(map[string]any)["relation"] != "sales" {
+		t.Errorf("participants = %v", d["participants"])
+	}
+	g, _ := d["goods"].(map[string]any)
+	if gl, _ := g["lines"].([]any); len(gl) != 1 || gl[0].(map[string]any)["unallocated"] != float64(1) {
+		t.Errorf("goods = %v", d["goods"])
+	}
+	if ob, _ := g["outbounds"].([]any); len(ob) != 1 || ob[0].(map[string]any)["shipmentCode"] != nil {
+		t.Errorf("goods.outbounds = %v", g["outbounds"])
+	}
+
+	api = newFakeAPI(t, reply(`{"data":{"id":"x","code":"OR1","issuedAt":null,"createdBy":null,"participants":[],"goods":null}}`))
+	res = cliRun(t, "", okEnv(api), "orders", "get", "OR1", "--tenant", "acme")
+	d = obj(t, res.doc(t), "data")
+	for _, k := range []string{"issuedAt", "createdBy", "goods"} {
+		if v, ok := d[k]; !ok || v != nil {
+			t.Errorf("%s = %v (present %v), want null", k, v, ok)
+		}
+	}
+	if ps, ok := d["participants"].([]any); !ok || len(ps) != 0 {
+		t.Errorf("participants = %v, want []", d["participants"])
 	}
 }

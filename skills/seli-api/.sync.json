@@ -1,7 +1,7 @@
 {
-  "last_synced_commit": "d1fbdcc",
-  "last_synced_at": "2026-12-10",
-  "spec_sha256": "74b9b64ea5c226014257df2921007fb02b03cb4bfdcb6eb7fc66d4c43115839d",
+  "last_synced_commit": "92fd58c",
+  "last_synced_at": "2026-12-16",
+  "spec_sha256": "5401939b96437f095d4b6a9d492983f2d0b47f90e260c16449dd3daf108256aa",
   "spec_paths": [
     "GET /api/capabilities",
     "GET /api/delivery/{code}",
@@ -55,5 +55,5 @@
     "stores members remove",
     "version"
   ],
-  "notes": "Synced against the 2026-12-10 spec refresh (84a47c9) and plan 004 (commit above). Upstream change: GET /api/orders gained lifecycle-day filters, hasInvoiceInfo and include (max 50 rows a page with include); list rows and the order detail gained invoice/VAT fields. No paths or commands changed. Edited the frontmatter (invoice-export trigger phrase) and added evals 14-15; flag details stay in leaf help. Earlier: access.md, the --yes brake and evals 10-13 came from plan 003."
+  "notes": "Synced against the 2026-12-15 spec refresh (92fd58c) and plan 005. Upstream change: GET /api/orders gained issuedFrom/issuedTo and issuedAt on rows; the order detail gained issuedAt, createdBy, participants and goods. No paths or commands changed. Edited the frontmatter (issue-day and salesperson/shipped trigger phrases) and added evals 16-17; flag and field details stay in leaf help. Earlier: plan 004 added evals 14-15; access.md, the --yes brake and evals 10-13 came from plan 003."
 }
