@@ -180,7 +180,7 @@
   "info": {
     "description": "Seli Platform Public API — first-party REST surface. All endpoints require a valid ssk_ key and X-Tenant-Code header unless otherwise noted. The spec itself is public (no auth) and carries no tenant data, key, or JWT.",
     "title": "Platform API",
-    "version": "2026-12-15"
+    "version": "2026-12-16"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -491,12 +491,12 @@
                           "type": "object"
                         },
                         "status": {
-                          "description": "Waybill status",
+                          "description": "Waybill status. A pickup waybill can be at awaiting_dispatch or in_delivery while its goods travel to the pickup store; only awaiting_pickup means ready to collect",
                           "example": "in_delivery",
                           "type": "string"
                         },
                         "type": {
-                          "description": "Whether the goods are delivered or picked up",
+                          "description": "Whether the goods are delivered or picked up. A pickup's goods may still wait for or be on the way to the pickup store: see status",
                           "enum": [
                             "delivery",
                             "pickup"
@@ -2684,7 +2684,7 @@
                 }
               }
             },
-            "description": "Bad Request — an invalid query value or path segment (E0001_VALIDATION)"
+            "description": "Bad Request — an invalid query value, path segment or body (E0001_VALIDATION)"
           },
           "401": {
             "content": {
@@ -3722,7 +3722,7 @@
                 }
               }
             },
-            "description": "Bad Request — an invalid query value or path segment (E0001_VALIDATION)"
+            "description": "Bad Request — an invalid query value, path segment or body (E0001_VALIDATION)"
           },
           "401": {
             "content": {
@@ -3771,6 +3771,578 @@
           }
         ],
         "summary": "Get order by code",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
+    "/api/orders/{code}/comments": {
+      "get": {
+        "description": "Returns the order's comments only, never its generated entries, newest first by posting time, with `page` and `pageSize` as every list. A comment's `body` is the stored text: a mention is the markup `@[<membershipId>]` inside it, and `mentions` names each member. An unknown code, another tenant's code and an order the key's owner cannot read all return the same 404. Responses are never cached.",
+        "parameters": [
+          {
+            "description": "The order code, OR{N}",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "The order code, OR{N}",
+              "example": "OR1042",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number (1-based, default: 1)",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Page number (1-based, default: 1)",
+              "example": "1",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Items per page (default: 20, max: 100; at most 50 with include, and a larger value is a 400)",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "description": "Items per page (default: 20, max: 100; at most 50 with include, and a larger value is a 400)",
+              "example": "20",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "author": {
+                            "additionalProperties": false,
+                            "description": "The member who posted the comment; null when the author holds no membership in the tenant",
+                            "properties": {
+                              "membershipId": {
+                                "description": "The member's membership in the order's tenant (UUID)",
+                                "example": "c3d4e5f6-a7b8-4012-8def-123456789012",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "The member's display name; null when no name source knows the member",
+                                "example": "Trần Văn An",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "membershipId",
+                              "name"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "body": {
+                            "description": "The stored text. A mention is the markup `@[<membershipId>]` inside it, kept exactly as stored: render it from `mentions`",
+                            "example": "@[c3d4e5f6-a7b8-4012-8def-123456789012] Please confirm the delivery",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "description": "ISO 8601 timestamp when the comment was posted",
+                            "example": "2026-12-16T03:00:00.123Z",
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "id": {
+                            "description": "Comment identifier (UUID)",
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "mentions": {
+                            "description": "The members the comment mentions, in the order of their first mention. A mention of anyone who was not an active member at posting time is not kept",
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "membershipId": {
+                                  "description": "The member's membership in the order's tenant (UUID)",
+                                  "example": "c3d4e5f6-a7b8-4012-8def-123456789012",
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "description": "The member's display name; null when no name source knows the member",
+                                  "example": "Trần Văn An",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "membershipId",
+                                "name"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "body",
+                          "createdAt",
+                          "author",
+                          "mentions"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "pagination": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "page": {
+                              "exclusiveMinimum": 0,
+                              "type": "integer"
+                            },
+                            "pageSize": {
+                              "exclusiveMinimum": 0,
+                              "type": "integer"
+                            },
+                            "total": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "totalPages": {
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "page",
+                            "pageSize",
+                            "total",
+                            "totalPages"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "pagination"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Paginated list of the order's comments"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — an invalid query value, path segment or body (E0001_VALIDATION)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List order comments",
+        "tags": [
+          "Orders"
+        ]
+      },
+      "post": {
+        "description": "Posts one comment on the order as the key's owner. Posting needs the order's view reach only, in any order status. `mentions` lists membership ids; each becomes the markup `@[<membershipId>]` ahead of the text, and an id that is not an active member of the tenant is dropped while the comment still posts. The response is the comment as stored. An empty body, a body over 2000 characters with its mention markup, an unknown key, or more than 20 mentions is a 400 and nothing is written. An unknown code, another tenant's code and an order the key's owner cannot read all return the same 404. Responses are never cached.",
+        "parameters": [
+          {
+            "description": "The order code, OR{N}",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "The order code, OR{N}",
+              "example": "OR1042",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          },
+          {
+            "description": "Up to 255 printable ASCII characters. A repeat of the same key on the same order by the same key owner returns the first comment with 200 and posts nothing",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "description": "Up to 255 printable ASCII characters. A repeat of the same key on the same order by the same key owner returns the first comment with 200 and posts nothing",
+              "example": "7f9c1a52-3e0d-4b8a-9a55-0c1d2e3f4a5b",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "body": {
+                    "description": "The comment text. It holds 1 to 2000 characters, counted with the mention markup the route adds",
+                    "example": "Please confirm the delivery date",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "mentions": {
+                    "description": "Membership ids to mention, at most 20. Each becomes `@[<membershipId>]` ahead of the text. An id that is not an active member of the tenant is dropped, and the comment still posts",
+                    "example": [
+                      "c3d4e5f6-a7b8-4012-8def-123456789012"
+                    ],
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "author": {
+                          "additionalProperties": false,
+                          "description": "The member who posted the comment; null when the author holds no membership in the tenant",
+                          "properties": {
+                            "membershipId": {
+                              "description": "The member's membership in the order's tenant (UUID)",
+                              "example": "c3d4e5f6-a7b8-4012-8def-123456789012",
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "description": "The member's display name; null when no name source knows the member",
+                              "example": "Trần Văn An",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "membershipId",
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "body": {
+                          "description": "The stored text. A mention is the markup `@[<membershipId>]` inside it, kept exactly as stored: render it from `mentions`",
+                          "example": "@[c3d4e5f6-a7b8-4012-8def-123456789012] Please confirm the delivery",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "description": "ISO 8601 timestamp when the comment was posted",
+                          "example": "2026-12-16T03:00:00.123Z",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "Comment identifier (UUID)",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "mentions": {
+                          "description": "The members the comment mentions, in the order of their first mention. A mention of anyone who was not an active member at posting time is not kept",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "membershipId": {
+                                "description": "The member's membership in the order's tenant (UUID)",
+                                "example": "c3d4e5f6-a7b8-4012-8def-123456789012",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "The member's display name; null when no name source knows the member",
+                                "example": "Trần Văn An",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "membershipId",
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "body",
+                        "createdAt",
+                        "author",
+                        "mentions"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A replay of an earlier post: the original comment"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "author": {
+                          "additionalProperties": false,
+                          "description": "The member who posted the comment; null when the author holds no membership in the tenant",
+                          "properties": {
+                            "membershipId": {
+                              "description": "The member's membership in the order's tenant (UUID)",
+                              "example": "c3d4e5f6-a7b8-4012-8def-123456789012",
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "description": "The member's display name; null when no name source knows the member",
+                              "example": "Trần Văn An",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "membershipId",
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "body": {
+                          "description": "The stored text. A mention is the markup `@[<membershipId>]` inside it, kept exactly as stored: render it from `mentions`",
+                          "example": "@[c3d4e5f6-a7b8-4012-8def-123456789012] Please confirm the delivery",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "description": "ISO 8601 timestamp when the comment was posted",
+                          "example": "2026-12-16T03:00:00.123Z",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "Comment identifier (UUID)",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "mentions": {
+                          "description": "The members the comment mentions, in the order of their first mention. A mention of anyone who was not an active member at posting time is not kept",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "membershipId": {
+                                "description": "The member's membership in the order's tenant (UUID)",
+                                "example": "c3d4e5f6-a7b8-4012-8def-123456789012",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "The member's display name; null when no name source knows the member",
+                                "example": "Trần Văn An",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "membershipId",
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "body",
+                        "createdAt",
+                        "author",
+                        "mentions"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The comment posted"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — an invalid query value, path segment or body (E0001_VALIDATION)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Post an order comment",
         "tags": [
           "Orders"
         ]
