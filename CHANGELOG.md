@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-17
+
 ### Added
 
 - `seli orders comments list <code>` and `seli orders comments add <code>` wrap the
