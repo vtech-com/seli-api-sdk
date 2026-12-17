@@ -28,8 +28,8 @@ type Meta struct {
 	Tenant       string `json:"tenant,omitempty"`
 	TenantSource string `json:"tenant_source,omitempty"`
 
-	// Action says what a write command did: created, updated, replaced or
-	// deleted. A DELETE answers with the record it removed, which looks exactly
+	// Action says what a write command did: created, updated, replaced,
+	// deleted, or replayed (an idempotent repeat that wrote nothing). A DELETE answers with the record it removed, which looks exactly
 	// like a live one; without this key a caller reading .data alone could take a
 	// revoked grant for an active one. Reads leave it empty, and it is omitted.
 	Action string `json:"action,omitempty"`

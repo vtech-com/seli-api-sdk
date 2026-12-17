@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-17
+
+### Added
+
+- `seli orders comments list <code>` and `seli orders comments add <code>` wrap the
+  2026-12-16 API's order comments (plan 006). `add` takes `--body`, repeated `--mention
+  <membershipId>` and `--idempotency-key`; `meta.action` is `created` for a new post and
+  `replayed` when the key was already used and nothing new was written.
+- The `seli-api` skill routes order-comment requests and teaches the idempotent retry, with
+  evals for a mention after a timeout and for pickup readiness.
+
+### Changed
+
+- `seli delivery get` help states the 2026-12-16 pickup semantics: only `awaiting_pickup`
+  means ready to collect; `awaiting_dispatch` or `in_delivery` on a pickup means the goods are
+  still on their way to the pickup store.
+
 ## [0.4.0] — 2026-12-16
 
 ### Added

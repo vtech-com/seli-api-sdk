@@ -62,8 +62,9 @@ Every command writes one JSON document to stdout:
 
 - Lists place an array at `.data`; single-resource reads and writes place an object there.
 - `.meta` holds the tenant fields above, plus the API's own `meta` passed through untouched
-  (a list's `pagination`). A write adds `meta.action`: `created`, `updated`, `replaced`, or
-  `deleted`. A delete's `.data` is the record that was removed, not a live one. Commands that touch no tenant print `"meta": {}`; some `config`
+  (a list's `pagination`). A write adds `meta.action`: `created`, `updated`, `replaced`,
+  `deleted`, or `replayed`. A delete's `.data` is the record that was removed, not a live one;
+  `replayed` means the server matched an idempotency key already used and wrote nothing new. Commands that touch no tenant print `"meta": {}`; some `config`
   commands print nothing on success.
 - There is no output-mode flag in current builds; do not add `--output` or `-o` from memory.
 - stdout is the machine-readable stream. stderr carries a short error summary and optional
@@ -152,3 +153,6 @@ Do not place credentials in JSON payloads, examples, logs, or shell history.
 - After success, verify `.data`, `meta.tenant`, and `meta.action`.
 - After an ambiguous network failure, read the target before retrying; the server may have
   committed the first attempt even though the response was lost.
+- A write whose leaf help lists `--idempotency-key` (posting an order comment) can be retried
+  safely only with the same key: pick one before the first attempt and reuse it on every retry.
+  A retry without a key, or with a new one, can post twice.

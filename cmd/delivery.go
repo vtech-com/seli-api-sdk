@@ -42,7 +42,10 @@ FLAGS
 OUTPUT
   The waybill is at .data. Money figures (codAmount, declaredValue,
   estimatedFee) are decimal strings or null; null means not set, not zero.
-  direction is outbound or return; type is delivery or pickup:
+  direction is outbound or return; type is delivery or pickup.
+  For a pickup, only status awaiting_pickup means the goods are at the
+  pickup store and ready to collect: awaiting_dispatch or in_delivery on a
+  pickup means they are still waiting for, or on the way to, that store.
 
       {
         "data": {

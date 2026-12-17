@@ -13,9 +13,9 @@ import (
 
 var ordersCmd = &cobra.Command{
 	Use:   "orders",
-	Short: "Read orders",
-	Long: `Read the tenant's orders. Every read sees only the orders the key's owner may
-read; responses are never cached.
+	Short: "Read orders and their comments",
+	Long: `Read the tenant's orders, and read or post an order's comments. Every call
+sees only the orders the key's owner may read; responses are never cached.
 
 USAGE
   seli orders <command> [<args>]`,
@@ -304,6 +304,6 @@ func init() {
 	f.BoolVar(&ordersListHasInvoiceInfo, "has-invoice-info", false, "only orders holding an invoice snapshot")
 	f.StringSliceVar(&ordersListInclude, "include", nil, "attach blocks to each row: lines,money,payment,invoice (max 50 rows a page)")
 
-	ordersCmd.AddCommand(ordersListCmd, ordersGetCmd)
+	ordersCmd.AddCommand(ordersListCmd, ordersGetCmd, ordersCommentsCmd)
 	rootCmd.AddCommand(ordersCmd)
 }

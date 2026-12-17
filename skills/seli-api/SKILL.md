@@ -4,7 +4,7 @@ description: >
   Drive the Seli platform through the installed `seli` CLI — the entry point for any
   Seli work an agent does for a tenant. The CLI covers a connectivity/auth check (`seli
   health`), members and their permissions (`seli members`), stores (`seli stores`),
-  orders (`seli orders`), waybills and their label/slip links (`seli delivery`), and
+  orders and their comments (`seli orders`, `seli orders comments`), waybills and their label/slip links (`seli delivery`), and
   access control: the capability catalog, roles, role grants, and who works at which
   store (`seli capabilities`, `seli roles`, `seli role-assignments`, `seli stores
   members`), plus API key and local config management (`seli auth login`, `seli config
@@ -14,8 +14,9 @@ description: >
   "give her the Store Manager role at the Hanoi store", "suspend him at that store",
   "find order OR1042", "how many orders were confirmed last week", "pull last month's
   orders with their VAT invoice details", "which orders left the warehouse yesterday",
-  "who sold OR1042 and how much of it has shipped", "print the shipping label for
-  WB-1024", "set the default tenant", "log in to Seli". A request about any
+  "who sold OR1042 and how much of it has shipped", "what has the team said on OR1042",
+  "leave a note on that order and tag the store manager", "is WB-1024 ready to pick
+  up", "print the shipping label for WB-1024", "set the default tenant", "log in to Seli". A request about any
   other Seli domain still belongs here: use this skill to discover the live command
   surface (`seli --help`) and report an accurate gap instead of guessing raw API calls or
   assuming the capability doesn't exist anywhere. Also the reference for how the CLI
@@ -136,8 +137,9 @@ After a call:
    key are a prefix of the answer, never the whole of it.
 3. Verify `meta.tenant` (and `meta.tenant_source`: `flag`, `env`, or `config`) rather than
    assuming the intended tenant was used; on writes, verify the returned object too, and read
-   `meta.action` (`created`, `updated`, `replaced`, `deleted`): a delete returns the record it
-   removed, which looks exactly like a live one.
+   `meta.action` (`created`, `updated`, `replaced`, `deleted`, `replayed`): a delete returns the
+   record it removed, which looks exactly like a live one, and `replayed` means an idempotency key
+   was reused and nothing new was written.
 4. Report the result without exposing credentials, raw auth headers, or unrelated tenant data.
 
 ## 4. Handle missing commands and failures

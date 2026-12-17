@@ -13,3 +13,4 @@ Status values: `not_started` → `in_progress` → `done` | `blocked`.
 | 003 | [Full API surface (2026-12 spec)](003-full-api-surface-2026-12.md) | done | 2026-12-08 |
 | 004 | [Orders: invoice export](004-orders-invoice-export.md) | done | 2026-12-10 |
 | 005 | [Orders: issue day and goods state](005-orders-issue-day-and-goods.md) | done | 2026-12-16 |
+| 006 | [Order comments](006-order-comments.md) | done | 2026-12-17 |
