@@ -61,6 +61,9 @@ var bodyFieldAliasMap = map[string]string{
 	// stores members add: roleIds is an array of UUIDs; each is one repeated
 	// --role-id.
 	"roleIds": "role-id",
+	// orders comments add: mentions is an array of membership UUIDs; each is
+	// one repeated --mention.
+	"mentions": "mention",
 }
 
 // intentionallyUnexposedBodyFields lists body fields that the CLI deliberately
