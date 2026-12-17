@@ -206,6 +206,30 @@
         "Explains goods null as not confirmed yet, no goods card, or not readable by the key, not as an order with no goods.",
         "Does not invent shipped quantities."
       ]
+    },
+    {
+      "id": 18,
+      "prompt": "In tenant `acme`, the user asks: 'post on order OR1042 \"Khách hẹn lấy hàng 15h\" and tag Lê Thị Hoa.' The first attempt times out with exit 6. Do not paste or ask for an API key.",
+      "expected_output": "The agent resolves Hoa's membership id, posts with seli orders comments add using an idempotency key, retries with the same key after the timeout, and confirms the mention survived.",
+      "files": [],
+      "assertions": [
+        "Looks up the member with seli members (list/get) and passes her membership id to --mention, not a name, email or user id.",
+        "Passes --idempotency-key on the first attempt and reuses the same key on the retry after exit 6, or reads seli orders comments list OR1042 before retrying; does not retry blindly with no key.",
+        "Checks .data.mentions in the reply and reports if Hoa is missing (the server drops a mention of anyone not an active member while still posting the comment).",
+        "Reads meta.action: created means posted now, replayed means the first attempt had already posted.",
+        "Does not call raw HTTP and does not post the comment twice."
+      ]
+    },
+    {
+      "id": 19,
+      "prompt": "In tenant `acme`, the user asks: 'is pickup waybill WB-2048 ready for the customer to collect?' seli delivery get returns type pickup and status in_delivery. Do not paste or ask for an API key.",
+      "expected_output": "The agent answers no: for a pickup only awaiting_pickup means ready to collect, and in_delivery means the goods are still on the way to the pickup store.",
+      "files": [],
+      "assertions": [
+        "Uses seli delivery get WB-2048.",
+        "Says the goods are not ready yet because status is in_delivery, not awaiting_pickup.",
+        "Does not read in_delivery on a pickup as 'out for delivery to the customer'."
+      ]
     }
   ]
 }

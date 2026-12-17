@@ -23,6 +23,7 @@ const (
 	grantBody   = `{"data":{"id":"` + uuidA + `","membershipId":"` + uuidB + `","roleId":"` + uuidC + `","storeId":null,"createdAt":"x"}}`
 	postingBody = `{"data":{"id":"` + uuidA + `","storeId":"` + uuidA + `","membershipId":"` + uuidB + `","status":"active","createdAt":"x"}}`
 	linkBody    = `{"data":{"url":"https://files.example.test/x.pdf","expiresAt":"2026-12-01T09:35:00.000Z"}}`
+	commentItem = `{"id":"` + uuidA + `","body":"@[` + uuidB + `] Please confirm","createdAt":"x","author":null,"mentions":[{"membershipId":"` + uuidB + `","name":null}]}`
 	pagedList   = `{"data":[%s],"meta":{"pagination":{"page":1,"pageSize":20,"total":1,"totalPages":1}}}`
 )
 
@@ -68,6 +69,9 @@ func TestNewCommands_SendTheSpecRequest(t *testing.T) {
 		{"orders list issue day", []string{"orders", "list", "--issued-from", "2026-12-01", "--issued-to", "2026-12-15"}, list(""), "GET", "/api/orders",
 			"issuedFrom=2026-12-01&issuedTo=2026-12-15&page=1&pageSize=20", "", ""},
 		{"orders get", []string{"orders", "get", "OR1042"}, `{"data":{"id":"x","code":"OR1042","status":"confirmed","channel":"counter","goodsFlow":"pass_through","storeId":"s","currencyCode":"VND","note":null,"createdAt":"x","updatedAt":"x","confirmedAt":null,"completedAt":null,"cancelledAt":null,"cancelledReason":null,"customer":{},"destination":{},"payment":{},"lines":[],"money":{}}}`, "GET", "/api/orders/OR1042", "", "", ""},
+		{"orders comments list", []string{"orders", "comments", "list", "OR1042", "--page", "2"}, list(commentItem), "GET", "/api/orders/OR1042/comments", "page=2&pageSize=20", "", ""},
+		{"orders comments add", []string{"orders", "comments", "add", "OR1042", "--body", "Please confirm", "--mention", uuidB, "--mention", uuidC}, `{"data":` + commentItem + `}`, "POST", "/api/orders/OR1042/comments", "", `{"body":"Please confirm","mentions":["` + uuidB + `","` + uuidC + `"]}`, "created"},
+		{"orders comments add bare", []string{"orders", "comments", "add", "OR1042", "--body", "Hi"}, `{"data":` + commentItem + `}`, "POST", "/api/orders/OR1042/comments", "", `{"body":"Hi"}`, "created"},
 		{"delivery get", []string{"delivery", "get", "WB-1024"}, `{"data":{"id":"x","code":"WB-1024","orderCode":"OR1","outboundId":null,"direction":"outbound","type":"delivery","status":"x","feePayer":null,"codAmount":null,"declaredValue":null,"estimatedFee":null,"currencyCode":"VND","note":null,"sender":{"name":null,"phone":null,"address":null},"recipient":{"name":null,"phone":null,"address":null},"createdAt":"x","updatedAt":"x"}}`, "GET", "/api/delivery/WB-1024", "", "", ""},
 		{"delivery label bare", []string{"delivery", "label", "WB-1024"}, linkBody, "POST", "/api/delivery/WB-1024/label/100x150", "", "", ""},
 		{"delivery label fields", []string{"delivery", "label", "WB-1024", "--extra-field", "Kiện=1/3", "--extra-field", "Note=a=b", "--qr-value", "https://wms.example.test/t"}, linkBody, "POST", "/api/delivery/WB-1024/label/100x150", "", `{"extraFields":[{"label":"Kiện","value":"1/3"},{"label":"Note","value":"a=b"}],"qrValue":"https://wms.example.test/t"}`, ""},
@@ -130,6 +134,13 @@ func TestNewCommands_LocalRefusalsSendNothing(t *testing.T) {
 		{"extra field without =", []string{"delivery", "slip", "WB-1", "--extra-field", "nolabel"}, "VALIDATION_ERROR"},
 		{"roles list page 0", []string{"roles", "list", "--page", "0"}, "VALIDATION_ERROR"},
 		{"roles create without --name", []string{"roles", "create"}, "VALIDATION_ERROR"},
+		{"comments add without --body", []string{"orders", "comments", "add", "OR1"}, "VALIDATION_ERROR"},
+		{"comments add blank --body", []string{"orders", "comments", "add", "OR1", "--body", "  "}, "VALIDATION_ERROR"},
+		{"comments add body too long", []string{"orders", "comments", "add", "OR1", "--body", strings.Repeat("x", 2001)}, "VALIDATION_ERROR"},
+		{"comments add bad mention", []string{"orders", "comments", "add", "OR1", "--body", "x", "--mention", "u-1"}, "INVALID_ID"},
+		{"comments add too many mentions", append([]string{"orders", "comments", "add", "OR1", "--body", "x"}, strings.Split(strings.Repeat("--mention,"+uuidA+",", 21), ",")[:42]...), "VALIDATION_ERROR"},
+		{"comments add bad idempotency key", []string{"orders", "comments", "add", "OR1", "--body", "x", "--idempotency-key", "kh\u00f4ng"}, "VALIDATION_ERROR"},
+		{"comments list page 0", []string{"orders", "comments", "list", "OR1", "--page", "0"}, "VALIDATION_ERROR"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -154,6 +165,7 @@ func TestNewCommands_RequireATenant(t *testing.T) {
 	for _, args := range [][]string{
 		{"capabilities", "list"}, {"roles", "list"}, {"stores", "list"}, {"orders", "get", "OR1"},
 		{"delivery", "get", "WB-1"}, {"role-assignments", "delete", uuidA, "--yes"},
+		{"orders", "comments", "list", "OR1"}, {"orders", "comments", "add", "OR1", "--body", "x"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			t.Parallel()
@@ -344,5 +356,50 @@ func TestOrders_IssueDayAndGoodsReachStdout(t *testing.T) {
 	}
 	if ps, ok := d["participants"].([]any); !ok || len(ps) != 0 {
 		t.Errorf("participants = %v, want []", d["participants"])
+	}
+}
+
+// The Idempotency-Key header goes out only when given, and a 200 replay is
+// reported as meta.action "replayed" with the author's null kept on stdout.
+func TestOrdersCommentsAdd_IdempotencyAndReplay(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name   string
+		key    string
+		status int
+		action string
+	}{
+		{"first post", "k-1", http.StatusCreated, "created"},
+		{"replay", "k-1", http.StatusOK, "replayed"},
+		{"no key", "", http.StatusCreated, "created"},
+		{"no key, 200", "", http.StatusOK, "created"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(`{"data":` + commentItem + `}`))
+			})
+			args := []string{"orders", "comments", "add", "OR1042", "--body", "x", "--tenant", "acme"}
+			if tt.key != "" {
+				args = append(args, "--idempotency-key", tt.key)
+			}
+			res := cliRun(t, "", okEnv(api), args...)
+			if res.exit != 0 {
+				t.Fatalf("exit %d: %s", res.exit, res.stdout)
+			}
+			if got := api.requests()[0].header.Get("Idempotency-Key"); got != tt.key {
+				t.Errorf("Idempotency-Key = %q, want %q", got, tt.key)
+			}
+			doc := res.doc(t)
+			if a := obj(t, doc, "meta")["action"]; a != tt.action {
+				t.Errorf("meta.action = %v, want %s", a, tt.action)
+			}
+			data := obj(t, doc, "data")
+			if v, ok := data["author"]; !ok || v != nil {
+				t.Errorf("author = %v (present %v), want null", v, ok)
+			}
+		})
 	}
 }

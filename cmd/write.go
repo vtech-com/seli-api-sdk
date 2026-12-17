@@ -18,6 +18,9 @@ const (
 	actionUpdated  = "updated"
 	actionReplaced = "replaced"
 	actionDeleted  = "deleted"
+	// actionReplayed: an idempotent POST whose key was used before; nothing
+	// new was written and .data is the original record.
+	actionReplayed = "replayed"
 )
 
 // writeMeta is the meta of a write: the tenant fields plus what the call did.
