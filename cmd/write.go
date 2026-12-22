@@ -38,6 +38,16 @@ func requireUUID(what, value string) {
 	}
 }
 
+// requireOptionalUUIDs is requireUUID for a flag that may be absent: an empty
+// value means it was not given.
+func requireOptionalUUIDs(what string, values ...string) {
+	for _, v := range values {
+		if v != "" {
+			requireUUID(what, v)
+		}
+	}
+}
+
 // requireNonEmpty exits 5 when a free-text code argument is blank.
 func requireNonEmpty(what, value string) {
 	if strings.TrimSpace(value) == "" {

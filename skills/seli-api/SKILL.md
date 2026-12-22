@@ -4,7 +4,8 @@ description: >
   Drive the Seli platform through the installed `seli` CLI — the entry point for any
   Seli work an agent does for a tenant. The CLI covers a connectivity/auth check (`seli
   health`), members and their permissions (`seli members`), stores (`seli stores`),
-  orders and their comments (`seli orders`, `seli orders comments`), waybills and their label/slip links (`seli delivery`), and
+  orders and their comments (`seli orders`, `seli orders comments`), customers and their notes (`seli customers`), receipts, disbursements and
+  transfers (`seli vouchers`), waybills and their label/slip links (`seli delivery`), and
   access control: the capability catalog, roles, role grants, and who works at which
   store (`seli capabilities`, `seli roles`, `seli role-assignments`, `seli stores
   members`), plus API key and local config management (`seli auth login`, `seli config
@@ -16,7 +17,9 @@ description: >
   orders with their VAT invoice details", "which orders left the warehouse yesterday",
   "who sold OR1042 and how much of it has shipped", "what has the team said on OR1042",
   "leave a note on that order and tag the store manager", "is WB-1024 ready to pick
-  up", "print the shipping label for WB-1024", "set the default tenant", "log in to Seli". A request about any
+  up", "print the shipping label for WB-1024", "find the customer with this phone number", "which
+  customers have not ordered since June", "how much cash did we take in yesterday", "what
+  does voucher RC-ACME-111 pay for", "set the default tenant", "log in to Seli". A request about any
   other Seli domain still belongs here: use this skill to discover the live command
   surface (`seli --help`) and report an accurate gap instead of guessing raw API calls or
   assuming the capability doesn't exist anywhere. Also the reference for how the CLI

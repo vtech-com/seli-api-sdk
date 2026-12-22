@@ -14,13 +14,16 @@ name, validate the value, combine several API fields, or intentionally omit a pa
 
 ## Queries and filters
 
-- Use `--query` or `-q` for text search only when the leaf help exposes it.
+- Use `--search` for text search only when the leaf help exposes it, and read there which fields
+  it matches: on some lists it is the code alone.
 - Use typed filter flags such as `--status`, `--priority`, or date bounds exactly as documented
   by that command. Do not invent a generic `--filter` or append raw `?filters[...]` syntax.
 - Quote values containing spaces or shell metacharacters. For example, pass `--status "To-Do"`
   and quote human text.
 - Preserve the documented casing and format for enums, UUIDs, dates, timestamps, comma-separated
   lists, and literal sentinel values such as `null`.
+- A repeated filter flag usually matches any of its values, but some require all of them; the leaf
+  help says which.
 - Combine filters only when the command help permits their combination. Respect mutually
   exclusive forms shown in `USAGE`.
 

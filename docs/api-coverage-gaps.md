@@ -4,11 +4,11 @@ Living backlog of what the Seli Public API offers versus what the `seli` CLI wra
 plus API-level problems to report to the backend. Update it whenever a command lands
 or the live spec changes.
 
-**Last assessed:** 2026-12-17
-**Source:** the live spec at `<host>/api/openapi` (`info.version: 2026-12-16`, 23 operations).
+**Last assessed:** 2026-12-22
+**Source:** the live spec at `<host>/api/openapi` (`info.version: 2026-12-19`, 28 operations).
 Every query parameter of the wrapped operations has a flag, and every field the order reads
 return reaches stdout (plans 004 and 005; checked against the live server 2026-12-16). Order
-comments are wrapped by plan 006.
+comments are wrapped by plan 006, customers and vouchers by plan 007.
 `<host>` is the configured API host (`SELI_API_URL`); it is deliberately not written down here.
 
 ## Wrapped — every operation in the spec (plan 003)
@@ -35,6 +35,11 @@ comments are wrapped by plan 006.
 | `GET /api/orders/{code}` | `seli orders get` |
 | `GET /api/orders/{code}/comments` | `seli orders comments list` (plan 006) |
 | `POST /api/orders/{code}/comments` | `seli orders comments add` (plan 006) |
+| `GET /api/customers` | `seli customers list` (plan 007; see issue 6) |
+| `GET /api/customers/{id}` | `seli customers get` (plan 007) |
+| `GET /api/customers/{id}/notes` | `seli customers notes list` (plan 007) |
+| `GET /api/vouchers` | `seli vouchers list` (plan 007) |
+| `GET /api/vouchers/{code}` | `seli vouchers get` (plan 007) |
 | `GET /api/delivery/{code}` | `seli delivery get` |
 | `POST /api/delivery/{code}/label/100x150` | `seli delivery label` |
 | `POST /api/delivery/{code}/slip/a4` | `seli delivery slip` |
@@ -61,6 +66,13 @@ them; record the ones deferred here.
 5. **The committed spec was stale.** `api/openapi.json` in this repo was three versions behind
    the live spec (3 operations versus 10). Nothing in the API signals a spec change; the CLI
    needs `make update-spec` plus the coverage tests to notice drift.
+6. **`GET /api/customers` answers 500 when customers match (2026-12-22).** On the test tenant
+   the bare list, `q=a`, `status=active`, `hasInvoiceInfo=true` and `provinceCode=01` all return
+   500 `E0000_UNKNOWN`, while three filters that match nobody return 200 with an empty page
+   (total 0). That points at building the rows, not at the filters. Until it is fixed, the three customer
+   commands are checked only against the spec and a fake server: no customer id could be read,
+   so `GET /api/customers/{id}` and its notes were never seen answering 200. Run
+   `make verify-api` again once the server is fixed.
 
 ## How this was determined
 

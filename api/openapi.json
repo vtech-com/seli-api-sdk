@@ -16,7 +16,7 @@
         "additionalProperties": false,
         "properties": {
           "extraFields": {
-            "description": "Up to four label and value pairs the document prints, in order: on the label with no heading, under the QR code and the order date; on the slip under Thông tin thêm, after the goods table. Seli stores none of them. Leave it out, or send no body, for a document with none.",
+            "description": "Up to four label and value pairs the document prints, in order: on the label with no heading, under the QR code and the order date; on the slip under its extra-information heading, after the goods table. Seli prints them as sent and translates none, so write each label and value in the waybill tenant's language. Seli stores none of them. Leave it out, or send no body, for a document with none.",
             "example": [
               {
                 "label": "Khối lượng",
@@ -113,7 +113,7 @@
         "additionalProperties": false,
         "properties": {
           "extraFields": {
-            "description": "Up to four label and value pairs the document prints, in order: on the label with no heading, under the QR code and the order date; on the slip under Thông tin thêm, after the goods table. Seli stores none of them. Leave it out, or send no body, for a document with none.",
+            "description": "Up to four label and value pairs the document prints, in order: on the label with no heading, under the QR code and the order date; on the slip under its extra-information heading, after the goods table. Seli prints them as sent and translates none, so write each label and value in the waybill tenant's language. Seli stores none of them. Leave it out, or send no body, for a document with none.",
             "example": [
               {
                 "label": "Khối lượng",
@@ -180,7 +180,7 @@
   "info": {
     "description": "Seli Platform Public API — first-party REST surface. All endpoints require a valid ssk_ key and X-Tenant-Code header unless otherwise noted. The spec itself is public (no auth) and carries no tenant data, key, or JWT.",
     "title": "Platform API",
-    "version": "2026-12-16"
+    "version": "2026-12-19"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -303,6 +303,1972 @@
         "summary": "List declared capabilities",
         "tags": [
           "Permissions"
+        ]
+      }
+    },
+    "/api/customers": {
+      "get": {
+        "description": "Returns the customers the key's owner can read in the tenant, newest first by created_at then id. Every filter narrows the RLS-visible set; none widens it. Different filters combine with AND. A repeated status, stageId or carerMembershipId matches any of its values; a repeated tag requires every one. With q, an exact code match is listed first. Each row carries tags, contacts, carers, price group and the primary address, in a fixed number of database reads. A price-group filter (priceGroupId, priceGroupCode, noPriceGroup) needs the price-group view right; without it priceGroup is null on every row and the filter is a 403. carerMembershipId with noCarer, or noPriceGroup with a price-group filter, is a 400. provinceCode matches the province of the customer's primary address in the current administrative era; a province with no customer returns an empty page. Responses are never cached.",
+        "parameters": [
+          {
+            "description": "Page number (1-based, default: 1)",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Page number (1-based, default: 1)",
+              "example": "1",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Items per page (default: 20, max: 100)",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "description": "Items per page (default: 20, max: 100)",
+              "example": "20",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Search term matched against the customer name, code, customer phone, contact name and contact phone, accent- and case-insensitive. Digits match a phone from 4 digits, and a leading 0 reads as 84. An exact code match ranks first. At most 256 characters",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "description": "Search term matched against the customer name, code, customer phone, contact name and contact phone, accent- and case-insensitive. Digits match a phone from 4 digits, and a leading 0 reads as 84. An exact code match ranks first. At most 256 characters",
+              "example": "Hoà",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Exact customer code, any case",
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "description": "Exact customer code, any case",
+              "example": "C-ACME-75",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The customer's own phone, matched exactly on its digits; a leading 0 also reads as 84",
+            "in": "query",
+            "name": "phone",
+            "required": false,
+            "schema": {
+              "description": "The customer's own phone, matched exactly on its digits; a leading 0 also reads as 84",
+              "example": "0901234567",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by status. Repeat the parameter for several",
+            "explode": true,
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "description": "Filter by status. Repeat the parameter for several",
+              "example": [
+                "active"
+              ],
+              "items": {
+                "enum": [
+                  "active",
+                  "inactive",
+                  "suspended"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Tag name. Repeat the parameter to require several: the customer must carry every one. A name no tag has matches nothing",
+            "explode": true,
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "description": "Tag name. Repeat the parameter to require several: the customer must carry every one. A name no tag has matches nothing",
+              "example": [
+                "VIP",
+                "sỉ"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Funnel stage id (UUID). Repeat for several; with notPlaced, a customer in any chosen stage or in none matches",
+            "explode": true,
+            "in": "query",
+            "name": "stageId",
+            "required": false,
+            "schema": {
+              "description": "Funnel stage id (UUID). Repeat for several; with notPlaced, a customer in any chosen stage or in none matches",
+              "example": [
+                "00000000-0000-4000-8000-000000000201"
+              ],
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "true keeps customers with no funnel stage; false is no filter",
+            "in": "query",
+            "name": "notPlaced",
+            "required": false,
+            "schema": {
+              "description": "true keeps customers with no funnel stage; false is no filter",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "example": "true",
+              "type": "string"
+            }
+          },
+          {
+            "description": "prospect: no order confirmed yet. buyer: has one",
+            "in": "query",
+            "name": "buyerState",
+            "required": false,
+            "schema": {
+              "description": "prospect: no order confirmed yet. buyer: has one",
+              "enum": [
+                "prospect",
+                "buyer"
+              ],
+              "example": "buyer",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Membership id (UUID) of a carer. Repeat for several; a customer cared for by any of them matches",
+            "explode": true,
+            "in": "query",
+            "name": "carerMembershipId",
+            "required": false,
+            "schema": {
+              "description": "Membership id (UUID) of a carer. Repeat for several; a customer cared for by any of them matches",
+              "example": [
+                "c3d4e5f6-a7b8-9012-cdef-123456789012"
+              ],
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "true keeps customers nobody cares for. A 400 together with carerMembershipId",
+            "in": "query",
+            "name": "noCarer",
+            "required": false,
+            "schema": {
+              "description": "true keeps customers nobody cares for. A 400 together with carerMembershipId",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "example": "true",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Contact name, a substring, accent- and case-insensitive. One contact must satisfy every contact filter given",
+            "in": "query",
+            "name": "contactName",
+            "required": false,
+            "schema": {
+              "description": "Contact name, a substring, accent- and case-insensitive. One contact must satisfy every contact filter given",
+              "example": "Hoà",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A contact's phone, matched exactly on its digits; a leading 0 also reads as 84",
+            "in": "query",
+            "name": "contactPhone",
+            "required": false,
+            "schema": {
+              "description": "A contact's phone, matched exactly on its digits; a leading 0 also reads as 84",
+              "example": "0901234567",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A contact's email, matched exactly, ignoring case",
+            "in": "query",
+            "name": "contactEmail",
+            "required": false,
+            "schema": {
+              "description": "A contact's email, matched exactly, ignoring case",
+              "example": "hoa@acme.vn",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Price group id (UUID). Needs the price-group view right, else 403",
+            "in": "query",
+            "name": "priceGroupId",
+            "required": false,
+            "schema": {
+              "description": "Price group id (UUID). Needs the price-group view right, else 403",
+              "example": "00000000-0000-4000-8000-000000000301",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Price group code, ignoring case. Needs the price-group view right, else 403",
+            "in": "query",
+            "name": "priceGroupCode",
+            "required": false,
+            "schema": {
+              "description": "Price group code, ignoring case. Needs the price-group view right, else 403",
+              "example": "PG-0001",
+              "type": "string"
+            }
+          },
+          {
+            "description": "true keeps customers in no price group. Needs the price-group view right, else 403. A 400 together with a price-group filter",
+            "in": "query",
+            "name": "noPriceGroup",
+            "required": false,
+            "schema": {
+              "description": "true keeps customers in no price group. Needs the price-group view right, else 403. A 400 together with a price-group filter",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "example": "true",
+              "type": "string"
+            }
+          },
+          {
+            "description": "true keeps customers holding invoice details; false keeps those without",
+            "in": "query",
+            "name": "hasInvoiceInfo",
+            "required": false,
+            "schema": {
+              "description": "true keeps customers holding invoice details; false keeps those without",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "example": "true",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Code of the province of the customer's primary address, current administrative era",
+            "in": "query",
+            "name": "provinceCode",
+            "required": false,
+            "schema": {
+              "description": "Code of the province of the customer's primary address, current administrative era",
+              "example": "01",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive lower bound on the creation day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "description": "Inclusive lower bound on the creation day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive upper bound on the creation day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "description": "Inclusive upper bound on the creation day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive lower bound on the last-change day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+            "in": "query",
+            "name": "updatedFrom",
+            "required": false,
+            "schema": {
+              "description": "Inclusive lower bound on the last-change day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive upper bound on the last-change day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+            "in": "query",
+            "name": "updatedTo",
+            "required": false,
+            "schema": {
+              "description": "Inclusive upper bound on the last-change day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive lower bound on the latest-order day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+            "in": "query",
+            "name": "lastOrderFrom",
+            "required": false,
+            "schema": {
+              "description": "Inclusive lower bound on the latest-order day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive upper bound on the latest-order day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+            "in": "query",
+            "name": "lastOrderTo",
+            "required": false,
+            "schema": {
+              "description": "Inclusive upper bound on the latest-order day, a day in the tenant's timezone (YYYY-MM-DD). A customer with no such time never matches this bound",
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "address": {
+                            "additionalProperties": false,
+                            "description": "The customer's primary address; null when it has none",
+                            "properties": {
+                              "addressLine1": {
+                                "example": "12 Trần Hưng Đạo",
+                                "type": "string"
+                              },
+                              "addressLine2": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "administrativeArea": {
+                                "description": "The top level's name: the province, or the country's own",
+                                "example": "Thành phố Hồ Chí Minh",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "countryCode": {
+                                "example": "VN",
+                                "type": "string"
+                              },
+                              "dependentLocality": {
+                                "description": "The third level's name, such as a district; null where the country has none",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "formatted": {
+                                "description": "The address as one line: street lines, then each level deepest first, then the postal code",
+                                "example": "12 Trần Hưng Đạo, Phường Bến Nghé, Thành phố Hồ Chí Minh",
+                                "type": "string"
+                              },
+                              "locality": {
+                                "description": "The second level's name, such as the ward",
+                                "example": "Phường Bến Nghé",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "postalCode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "formatted",
+                              "countryCode",
+                              "addressLine1",
+                              "addressLine2",
+                              "administrativeArea",
+                              "locality",
+                              "dependentLocality",
+                              "postalCode"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "carers": {
+                            "description": "The members who care for the customer, oldest first",
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "membershipId": {
+                                  "description": "The member's membership in the customer's tenant (UUID)",
+                                  "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "description": "The member's display name; null when no name source knows the member",
+                                  "example": "Trần Văn An",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "membershipId",
+                                "name"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "code": {
+                            "description": "The per-tenant customer code. It can be edited, so it is not a path key",
+                            "example": "C-ACME-75",
+                            "type": "string"
+                          },
+                          "contacts": {
+                            "description": "Every contact, the primary one first, then oldest",
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "email": {
+                                  "example": "hoa@acme.vn",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "id": {
+                                  "description": "Contact identifier (UUID)",
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "isPrimary": {
+                                  "description": "True for the one primary contact, listed first",
+                                  "type": "boolean"
+                                },
+                                "name": {
+                                  "example": "Nguyễn Thị Hoà",
+                                  "type": "string"
+                                },
+                                "phone": {
+                                  "description": "Digits with country code",
+                                  "example": "84901234567",
+                                  "type": "string"
+                                },
+                                "role": {
+                                  "example": "Purchasing manager",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "phone",
+                                "role",
+                                "email",
+                                "isPrimary"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "createdBy": {
+                            "additionalProperties": false,
+                            "description": "The member who created the customer; null when the actor holds no membership, as with an agent or system write",
+                            "properties": {
+                              "membershipId": {
+                                "description": "The member's membership in the customer's tenant (UUID)",
+                                "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "The member's display name; null when no name source knows the member",
+                                "example": "Trần Văn An",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "membershipId",
+                              "name"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "firstConfirmedOrderAt": {
+                            "description": "Time an order was first confirmed; null until one is",
+                            "format": "date-time",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "firstOrderAt": {
+                            "description": "Time of the first order, drafts included; null with no orders",
+                            "format": "date-time",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "funnelStage": {
+                            "additionalProperties": false,
+                            "description": "The customer's funnel stage; null when not placed",
+                            "properties": {
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "example": "Đang đàm phán",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "description": "Customer identifier (UUID). The path key of the detail",
+                            "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "invoiceInfo": {
+                            "additionalProperties": false,
+                            "description": "The customer's invoice details; null when none are held",
+                            "properties": {
+                              "address": {
+                                "example": "12 Trần Hưng Đạo, Quận 1, TP. Hồ Chí Minh",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "buyerName": {
+                                "example": "Nguyễn Thị Hoà",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "email": {
+                                "example": "ketoan@acme.vn",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "legalName": {
+                                "example": "Công ty TNHH Acme",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "taxCode": {
+                                "example": "0312345678",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "taxCode",
+                              "legalName",
+                              "address",
+                              "buyerName",
+                              "email"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "isProspect": {
+                            "description": "True until an order of the customer is first confirmed",
+                            "type": "boolean"
+                          },
+                          "lastOrderAt": {
+                            "description": "Time of the latest order; null with no orders",
+                            "format": "date-time",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "name": {
+                            "example": "Nguyễn Thị Hoà",
+                            "type": "string"
+                          },
+                          "phone": {
+                            "description": "The customer's phone, digits with country code",
+                            "example": "84901234567",
+                            "type": "string"
+                          },
+                          "priceGroup": {
+                            "additionalProperties": false,
+                            "description": "The customer's price group. Null when it has none, and null when the key's owner lacks the price-group view right",
+                            "properties": {
+                              "code": {
+                                "example": "PG-0001",
+                                "type": "string"
+                              },
+                              "id": {
+                                "description": "Price group identifier (UUID)",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "example": "Đại lý cấp 1",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "name"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "enum": [
+                              "active",
+                              "inactive",
+                              "suspended"
+                            ],
+                            "example": "active",
+                            "type": "string"
+                          },
+                          "tags": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "color": {
+                                  "description": "Tag colour from the tenant tag list",
+                                  "enum": [
+                                    "sky",
+                                    "orange",
+                                    "green",
+                                    "rose",
+                                    "teal",
+                                    "amber",
+                                    "violet",
+                                    "indigo",
+                                    "fuchsia",
+                                    "lime"
+                                  ],
+                                  "example": "sky",
+                                  "type": "string"
+                                },
+                                "key": {
+                                  "description": "Stable tag key",
+                                  "example": "vip",
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "description": "Tag name",
+                                  "example": "VIP",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "name",
+                                "color"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "tenantCode": {
+                            "example": "acme",
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "updatedBy": {
+                            "additionalProperties": false,
+                            "description": "The member who last changed the customer; null as for createdBy",
+                            "properties": {
+                              "membershipId": {
+                                "description": "The member's membership in the customer's tenant (UUID)",
+                                "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "The member's display name; null when no name source knows the member",
+                                "example": "Trần Văn An",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "membershipId",
+                              "name"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tenantCode",
+                          "code",
+                          "name",
+                          "phone",
+                          "status",
+                          "tags",
+                          "funnelStage",
+                          "isProspect",
+                          "firstOrderAt",
+                          "lastOrderAt",
+                          "firstConfirmedOrderAt",
+                          "invoiceInfo",
+                          "contacts",
+                          "carers",
+                          "priceGroup",
+                          "address",
+                          "createdAt",
+                          "createdBy",
+                          "updatedAt",
+                          "updatedBy"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "pagination": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "page": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "pageSize": {
+                              "exclusiveMinimum": 0,
+                              "type": "integer"
+                            },
+                            "total": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "totalPages": {
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "page",
+                            "pageSize",
+                            "total",
+                            "totalPages"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "pagination"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Paginated list of customers"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — an invalid query value, a conflicting pair of filters or an inverted range (E0001_VALIDATION)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden — a price-group filter from an owner without the price-group view right (E0004_FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List customers",
+        "tags": [
+          "Customers"
+        ]
+      }
+    },
+    "/api/customers/{id}": {
+      "get": {
+        "description": "Returns one customer with every list field plus customFields (the tenant's own object, as stored), deliveryAddresses, its 20 newest live notes and notesTotal. Page the notes with GET /api/customers/{id}/notes. An id that is not a UUID, an unknown id, another tenant's id and a customer the key's owner cannot read all return the same 404. Responses are never cached.",
+        "parameters": [
+          {
+            "description": "The customer's id (UUID). Not the customer code, which can be edited",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The customer's id (UUID). Not the customer code, which can be edited",
+              "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "address": {
+                          "additionalProperties": false,
+                          "description": "The customer's primary address; null when it has none",
+                          "properties": {
+                            "addressLine1": {
+                              "example": "12 Trần Hưng Đạo",
+                              "type": "string"
+                            },
+                            "addressLine2": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "administrativeArea": {
+                              "description": "The top level's name: the province, or the country's own",
+                              "example": "Thành phố Hồ Chí Minh",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "countryCode": {
+                              "example": "VN",
+                              "type": "string"
+                            },
+                            "dependentLocality": {
+                              "description": "The third level's name, such as a district; null where the country has none",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "formatted": {
+                              "description": "The address as one line: street lines, then each level deepest first, then the postal code",
+                              "example": "12 Trần Hưng Đạo, Phường Bến Nghé, Thành phố Hồ Chí Minh",
+                              "type": "string"
+                            },
+                            "locality": {
+                              "description": "The second level's name, such as the ward",
+                              "example": "Phường Bến Nghé",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "postalCode": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "formatted",
+                            "countryCode",
+                            "addressLine1",
+                            "addressLine2",
+                            "administrativeArea",
+                            "locality",
+                            "dependentLocality",
+                            "postalCode"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "carers": {
+                          "description": "The members who care for the customer, oldest first",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "membershipId": {
+                                "description": "The member's membership in the customer's tenant (UUID)",
+                                "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "The member's display name; null when no name source knows the member",
+                                "example": "Trần Văn An",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "membershipId",
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "code": {
+                          "description": "The per-tenant customer code. It can be edited, so it is not a path key",
+                          "example": "C-ACME-75",
+                          "type": "string"
+                        },
+                        "contacts": {
+                          "description": "Every contact, the primary one first, then oldest",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "email": {
+                                "example": "hoa@acme.vn",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "id": {
+                                "description": "Contact identifier (UUID)",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "isPrimary": {
+                                "description": "True for the one primary contact, listed first",
+                                "type": "boolean"
+                              },
+                              "name": {
+                                "example": "Nguyễn Thị Hoà",
+                                "type": "string"
+                              },
+                              "phone": {
+                                "description": "Digits with country code",
+                                "example": "84901234567",
+                                "type": "string"
+                              },
+                              "role": {
+                                "example": "Purchasing manager",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "phone",
+                              "role",
+                              "email",
+                              "isPrimary"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "createdAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "createdBy": {
+                          "additionalProperties": false,
+                          "description": "The member who created the customer; null when the actor holds no membership, as with an agent or system write",
+                          "properties": {
+                            "membershipId": {
+                              "description": "The member's membership in the customer's tenant (UUID)",
+                              "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "description": "The member's display name; null when no name source knows the member",
+                              "example": "Trần Văn An",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "membershipId",
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "customFields": {
+                          "additionalProperties": {},
+                          "description": "The tenant's own fields, exactly as stored. Seli never reads them",
+                          "example": {
+                            "region": "Miền Nam"
+                          },
+                          "type": "object"
+                        },
+                        "deliveryAddresses": {
+                          "description": "Every delivery address entry, oldest first",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "address": {
+                                "additionalProperties": false,
+                                "description": "The address; null when its record cannot be read",
+                                "properties": {
+                                  "addressLine1": {
+                                    "example": "12 Trần Hưng Đạo",
+                                    "type": "string"
+                                  },
+                                  "addressLine2": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "administrativeArea": {
+                                    "description": "The top level's name: the province, or the country's own",
+                                    "example": "Thành phố Hồ Chí Minh",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "countryCode": {
+                                    "example": "VN",
+                                    "type": "string"
+                                  },
+                                  "dependentLocality": {
+                                    "description": "The third level's name, such as a district; null where the country has none",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "formatted": {
+                                    "description": "The address as one line: street lines, then each level deepest first, then the postal code",
+                                    "example": "12 Trần Hưng Đạo, Phường Bến Nghé, Thành phố Hồ Chí Minh",
+                                    "type": "string"
+                                  },
+                                  "locality": {
+                                    "description": "The second level's name, such as the ward",
+                                    "example": "Phường Bến Nghé",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "postalCode": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "formatted",
+                                  "countryCode",
+                                  "addressLine1",
+                                  "addressLine2",
+                                  "administrativeArea",
+                                  "locality",
+                                  "dependentLocality",
+                                  "postalCode"
+                                ],
+                                "type": [
+                                  "object",
+                                  "null"
+                                ]
+                              },
+                              "id": {
+                                "description": "Delivery address identifier (UUID)",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "recipientName": {
+                                "type": "string"
+                              },
+                              "recipientPhone": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "recipientName",
+                              "recipientPhone",
+                              "note",
+                              "address"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "firstConfirmedOrderAt": {
+                          "description": "Time an order was first confirmed; null until one is",
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "firstOrderAt": {
+                          "description": "Time of the first order, drafts included; null with no orders",
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "funnelStage": {
+                          "additionalProperties": false,
+                          "description": "The customer's funnel stage; null when not placed",
+                          "properties": {
+                            "id": {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "example": "Đang đàm phán",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "description": "Customer identifier (UUID). The path key of the detail",
+                          "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "invoiceInfo": {
+                          "additionalProperties": false,
+                          "description": "The customer's invoice details; null when none are held",
+                          "properties": {
+                            "address": {
+                              "example": "12 Trần Hưng Đạo, Quận 1, TP. Hồ Chí Minh",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "buyerName": {
+                              "example": "Nguyễn Thị Hoà",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "example": "ketoan@acme.vn",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "legalName": {
+                              "example": "Công ty TNHH Acme",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taxCode": {
+                              "example": "0312345678",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "taxCode",
+                            "legalName",
+                            "address",
+                            "buyerName",
+                            "email"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "isProspect": {
+                          "description": "True until an order of the customer is first confirmed",
+                          "type": "boolean"
+                        },
+                        "lastOrderAt": {
+                          "description": "Time of the latest order; null with no orders",
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "example": "Nguyễn Thị Hoà",
+                          "type": "string"
+                        },
+                        "notes": {
+                          "description": "The 20 newest live notes. Page the rest with GET /api/customers/{id}/notes",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "body": {
+                                "description": "The note's text",
+                                "example": "Hẹn thanh toán thứ Sáu",
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "description": "ISO 8601 timestamp when the note was written",
+                                "format": "date-time",
+                                "type": "string"
+                              },
+                              "createdBy": {
+                                "additionalProperties": false,
+                                "description": "The member who wrote the note; null when the author holds no membership in the tenant",
+                                "properties": {
+                                  "membershipId": {
+                                    "description": "The member's membership in the customer's tenant (UUID)",
+                                    "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "description": "The member's display name; null when no name source knows the member",
+                                    "example": "Trần Văn An",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "membershipId",
+                                  "name"
+                                ],
+                                "type": [
+                                  "object",
+                                  "null"
+                                ]
+                              },
+                              "id": {
+                                "description": "Note identifier (UUID)",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "type": {
+                                "description": "The kind of note",
+                                "enum": [
+                                  "call",
+                                  "visit",
+                                  "complaint",
+                                  "preference",
+                                  "payment_promise",
+                                  "other"
+                                ],
+                                "example": "call",
+                                "type": "string"
+                              },
+                              "updatedAt": {
+                                "description": "ISO 8601 timestamp of the last edit",
+                                "format": "date-time",
+                                "type": "string"
+                              },
+                              "updatedBy": {
+                                "additionalProperties": false,
+                                "description": "The member who last edited the note; null as for createdBy",
+                                "properties": {
+                                  "membershipId": {
+                                    "description": "The member's membership in the customer's tenant (UUID)",
+                                    "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "description": "The member's display name; null when no name source knows the member",
+                                    "example": "Trần Văn An",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "membershipId",
+                                  "name"
+                                ],
+                                "type": [
+                                  "object",
+                                  "null"
+                                ]
+                              },
+                              "viaAgent": {
+                                "description": "The key of the agent that wrote the current text; null when a person wrote it",
+                                "example": null,
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "body",
+                              "viaAgent",
+                              "createdAt",
+                              "createdBy",
+                              "updatedAt",
+                              "updatedBy"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "notesTotal": {
+                          "description": "How many live notes the customer has",
+                          "example": 25,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "phone": {
+                          "description": "The customer's phone, digits with country code",
+                          "example": "84901234567",
+                          "type": "string"
+                        },
+                        "priceGroup": {
+                          "additionalProperties": false,
+                          "description": "The customer's price group. Null when it has none, and null when the key's owner lacks the price-group view right",
+                          "properties": {
+                            "code": {
+                              "example": "PG-0001",
+                              "type": "string"
+                            },
+                            "id": {
+                              "description": "Price group identifier (UUID)",
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "example": "Đại lý cấp 1",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "code",
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "active",
+                            "inactive",
+                            "suspended"
+                          ],
+                          "example": "active",
+                          "type": "string"
+                        },
+                        "tags": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "color": {
+                                "description": "Tag colour from the tenant tag list",
+                                "enum": [
+                                  "sky",
+                                  "orange",
+                                  "green",
+                                  "rose",
+                                  "teal",
+                                  "amber",
+                                  "violet",
+                                  "indigo",
+                                  "fuchsia",
+                                  "lime"
+                                ],
+                                "example": "sky",
+                                "type": "string"
+                              },
+                              "key": {
+                                "description": "Stable tag key",
+                                "example": "vip",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Tag name",
+                                "example": "VIP",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "name",
+                              "color"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "tenantCode": {
+                          "example": "acme",
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "updatedBy": {
+                          "additionalProperties": false,
+                          "description": "The member who last changed the customer; null as for createdBy",
+                          "properties": {
+                            "membershipId": {
+                              "description": "The member's membership in the customer's tenant (UUID)",
+                              "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "description": "The member's display name; null when no name source knows the member",
+                              "example": "Trần Văn An",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "membershipId",
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tenantCode",
+                        "code",
+                        "name",
+                        "phone",
+                        "status",
+                        "tags",
+                        "funnelStage",
+                        "isProspect",
+                        "firstOrderAt",
+                        "lastOrderAt",
+                        "firstConfirmedOrderAt",
+                        "invoiceInfo",
+                        "contacts",
+                        "carers",
+                        "priceGroup",
+                        "address",
+                        "createdAt",
+                        "createdBy",
+                        "updatedAt",
+                        "updatedBy",
+                        "customFields",
+                        "deliveryAddresses",
+                        "notes",
+                        "notesTotal"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Customer details"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get customer by id",
+        "tags": [
+          "Customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/notes": {
+      "get": {
+        "description": "Returns the customer's live notes, newest first by created_at then id. A deleted note never appears. A customer the key's owner cannot read, another tenant's customer and an unknown id return the same 404. Responses are never cached.",
+        "parameters": [
+          {
+            "description": "The customer's id (UUID). Not the customer code, which can be edited",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The customer's id (UUID). Not the customer code, which can be edited",
+              "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number (1-based, default: 1)",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Page number (1-based, default: 1)",
+              "example": "1",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Items per page (default: 20, max: 100)",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "description": "Items per page (default: 20, max: 100)",
+              "example": "20",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "body": {
+                            "description": "The note's text",
+                            "example": "Hẹn thanh toán thứ Sáu",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "description": "ISO 8601 timestamp when the note was written",
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "createdBy": {
+                            "additionalProperties": false,
+                            "description": "The member who wrote the note; null when the author holds no membership in the tenant",
+                            "properties": {
+                              "membershipId": {
+                                "description": "The member's membership in the customer's tenant (UUID)",
+                                "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "The member's display name; null when no name source knows the member",
+                                "example": "Trần Văn An",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "membershipId",
+                              "name"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "description": "Note identifier (UUID)",
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "type": {
+                            "description": "The kind of note",
+                            "enum": [
+                              "call",
+                              "visit",
+                              "complaint",
+                              "preference",
+                              "payment_promise",
+                              "other"
+                            ],
+                            "example": "call",
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "description": "ISO 8601 timestamp of the last edit",
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "updatedBy": {
+                            "additionalProperties": false,
+                            "description": "The member who last edited the note; null as for createdBy",
+                            "properties": {
+                              "membershipId": {
+                                "description": "The member's membership in the customer's tenant (UUID)",
+                                "example": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "The member's display name; null when no name source knows the member",
+                                "example": "Trần Văn An",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "membershipId",
+                              "name"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "viaAgent": {
+                            "description": "The key of the agent that wrote the current text; null when a person wrote it",
+                            "example": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "body",
+                          "viaAgent",
+                          "createdAt",
+                          "createdBy",
+                          "updatedAt",
+                          "updatedBy"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "pagination": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "page": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "pageSize": {
+                              "exclusiveMinimum": 0,
+                              "type": "integer"
+                            },
+                            "total": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "totalPages": {
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "page",
+                            "pageSize",
+                            "total",
+                            "totalPages"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "pagination"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Paginated list of notes"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — an invalid query value, a conflicting pair of filters or an inverted range (E0001_VALIDATION)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List a customer's notes",
+        "tags": [
+          "Customers"
         ]
       }
     },
@@ -2208,6 +4174,31 @@
                                   ],
                                   "type": "string"
                                 },
+                                "manualPriceAt": {
+                                  "description": "When the current manual price was set, an ISO 8601 timestamp; null when the price was not set by hand",
+                                  "example": "2026-12-01T04:00:00+00:00",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "manualPriceByMembershipId": {
+                                  "description": "The membership that set the line's current manual price (UUID); null when the price was not set by hand",
+                                  "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                                  "format": "uuid",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "manualPriceReplaced": {
+                                  "description": "The resolved price the first manual edit overrode, an exact decimal string; null on a line never hand-priced",
+                                  "example": "120000",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "name": {
                                   "description": "Product name, or the seller-entered name on an off-catalog line",
                                   "example": "Ốp lưng iPhone 15",
@@ -2327,7 +4318,10 @@
                                 "priceGroupName",
                                 "priceRuleType",
                                 "priceRulePercentOff",
-                                "basePrice"
+                                "basePrice",
+                                "manualPriceReplaced",
+                                "manualPriceByMembershipId",
+                                "manualPriceAt"
                               ],
                               "type": "object"
                             },
@@ -2740,7 +4734,7 @@
     },
     "/api/orders/{code}": {
       "get": {
-        "description": "Returns one order with its invoice snapshot, customer, destination, store code, payment state and fund types, lines (each with its VAT rate and discount) and the money object (VAT per rate group included). It also names who created the order (createdBy), who is credited with it (participants: sales, then referrer) and its goods state (goods: the goods-issue requests, each line's ordered, allocated, issued and unallocated units, and the outbounds). goods is null before confirmation. Every money figure is an exact decimal string; a missing price is null, never zero. An unknown code, another tenant's code and an order the key's owner cannot read all return the same 404. Responses are never cached.",
+        "description": "Returns one order with its invoice snapshot, customer, destination, store code, payment state and fund types, lines (each with its VAT rate and discount) and the money object (VAT per rate group included). It also names who created the order (createdBy), who works on it (participants: one role each, listed owner, sales, support, follower, referrer) and its goods state (goods: the goods-issue requests, each line's ordered, allocated, issued and unallocated units, and the outbounds). goods is null before confirmation. Every money figure is an exact decimal string; a missing price is null, never zero. An unknown code, another tenant's code and an order the key's owner cannot read all return the same 404. Responses are never cached.",
         "parameters": [
           {
             "description": "The order code, OR{N}",
@@ -3241,6 +5235,31 @@
                                 ],
                                 "type": "string"
                               },
+                              "manualPriceAt": {
+                                "description": "When the current manual price was set, an ISO 8601 timestamp; null when the price was not set by hand",
+                                "example": "2026-12-01T04:00:00+00:00",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "manualPriceByMembershipId": {
+                                "description": "The membership that set the line's current manual price (UUID); null when the price was not set by hand",
+                                "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                                "format": "uuid",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "manualPriceReplaced": {
+                                "description": "The resolved price the first manual edit overrode, an exact decimal string; null on a line never hand-priced",
+                                "example": "120000",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
                               "name": {
                                 "description": "Product name, or the seller-entered name on an off-catalog line",
                                 "example": "Ốp lưng iPhone 15",
@@ -3360,7 +5379,10 @@
                               "priceGroupName",
                               "priceRuleType",
                               "priceRulePercentOff",
-                              "basePrice"
+                              "basePrice",
+                              "manualPriceReplaced",
+                              "manualPriceByMembershipId",
+                              "manualPriceAt"
                             ],
                             "type": "object"
                           },
@@ -3543,7 +5565,7 @@
                           ]
                         },
                         "participants": {
-                          "description": "The members credited with the order, sales before referrer, then by name; empty when none",
+                          "description": "The members who work on the order, one role each, listed owner, sales, support, follower, referrer, then by name; empty when none",
                           "items": {
                             "additionalProperties": false,
                             "properties": {
@@ -3562,9 +5584,12 @@
                                 ]
                               },
                               "relation": {
-                                "description": "sales: who sold the order. referrer: who referred the buyer",
+                                "description": "owner: the member mainly responsible. sales: who sold the order. support: who helps on it. follower: who follows it. referrer: who referred the buyer. One role per member",
                                 "enum": [
+                                  "owner",
                                   "sales",
+                                  "support",
+                                  "follower",
                                   "referrer"
                                 ],
                                 "example": "sales",
@@ -6607,6 +8632,1013 @@
         "summary": "Suspend or reactivate a store member",
         "tags": [
           "Permissions"
+        ]
+      }
+    },
+    "/api/vouchers": {
+      "get": {
+        "description": "Returns the receipts, disbursements and transfers the key's owner can read in the tenant, newest business date first, then newest created_at, then id. Reach is the owner's voucher view right over the voucher's fund (either fund of a transfer), or finance admin. Every filter narrows that set; none widens it. Different filters combine with AND. A repeated state matches any of its values. storeId matches a voucher whose fund is linked to the store now, or a transfer whose destination fund is, like fundId. storeCodes lists the current links of the source fund only, not the links at recording time. categoryId matches the category and its whole subtree. q matches part of the voucher code. Every money figure is an exact decimal string. A page costs a fixed number of database reads. Responses are never cached.",
+        "parameters": [
+          {
+            "description": "Page number (1-based, default: 1)",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "description": "Page number (1-based, default: 1)",
+              "example": "1",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Items per page (default: 20, max: 100)",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "description": "Items per page (default: 20, max: 100)",
+              "example": "20",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by voucher kind",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "description": "Filter by voucher kind",
+              "enum": [
+                "receipt",
+                "disbursement",
+                "transfer"
+              ],
+              "example": "receipt",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by posting state. Repeat the parameter for several",
+            "explode": true,
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "description": "Filter by posting state. Repeat the parameter for several",
+              "example": [
+                "posted"
+              ],
+              "items": {
+                "enum": [
+                  "draft",
+                  "submitted",
+                  "rejected",
+                  "posted",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Fund id (UUID). Matches the fund, or the destination fund of a transfer",
+            "in": "query",
+            "name": "fundId",
+            "required": false,
+            "schema": {
+              "description": "Fund id (UUID). Matches the fund, or the destination fund of a transfer",
+              "example": "00000000-0000-4000-8000-000000000401",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Store id (UUID). Matches a voucher whose fund is linked to the store now, or a transfer whose destination fund is",
+            "in": "query",
+            "name": "storeId",
+            "required": false,
+            "schema": {
+              "description": "Store id (UUID). Matches a voucher whose fund is linked to the store now, or a transfer whose destination fund is",
+              "example": "00000000-0000-4000-8000-000000000101",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Category id (UUID). Matches the category and its whole subtree",
+            "in": "query",
+            "name": "categoryId",
+            "required": false,
+            "schema": {
+              "description": "Category id (UUID). Matches the category and its whole subtree",
+              "example": "00000000-0000-4000-8000-000000000501",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive lower bound on the business day, a day in the tenant's timezone (YYYY-MM-DD)",
+            "in": "query",
+            "name": "businessDateFrom",
+            "required": false,
+            "schema": {
+              "description": "Inclusive lower bound on the business day, a day in the tenant's timezone (YYYY-MM-DD)",
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive upper bound on the business day, a day in the tenant's timezone (YYYY-MM-DD)",
+            "in": "query",
+            "name": "businessDateTo",
+            "required": false,
+            "schema": {
+              "description": "Inclusive upper bound on the business day, a day in the tenant's timezone (YYYY-MM-DD)",
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Part of the voucher code. At most 256 characters",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "description": "Part of the voucher code. At most 256 characters",
+              "example": "PT-0001",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount": {
+                            "description": "The voucher amount, a decimal string, never a number",
+                            "example": "1500000",
+                            "type": "string"
+                          },
+                          "businessDate": {
+                            "description": "The instant the money moved, as the recorder set it",
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "category": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "description": "Category identifier (UUID)",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "example": "Thu tiền hàng",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "code": {
+                            "description": "The per-tenant voucher code. It never changes: the path key",
+                            "example": "PT-000123",
+                            "type": "string"
+                          },
+                          "counterparty": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "counterpart": {
+                                "description": "The payer on a receipt, or the payee on a disbursement",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "customer": {
+                                "additionalProperties": false,
+                                "description": "The customer counterparty, from the posting snapshot once posted; null when the voucher has none",
+                                "properties": {
+                                  "code": {
+                                    "example": "C-ACME-75",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "id": {
+                                    "description": "Customer identifier (UUID)",
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "example": "Nguyễn Thị Hoà",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "phone": {
+                                    "example": "84901234567",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "code",
+                                  "name",
+                                  "phone"
+                                ],
+                                "type": [
+                                  "object",
+                                  "null"
+                                ]
+                              },
+                              "partyAddress": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "partyName": {
+                                "description": "The person who paid or received the money",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "supplier": {
+                                "additionalProperties": false,
+                                "description": "The supplier counterparty, from the posting snapshot once posted; null when the voucher has none",
+                                "properties": {
+                                  "code": {
+                                    "example": "S-0001",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "id": {
+                                    "description": "Supplier identifier (UUID)",
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "example": "Công ty Linh kiện Á Châu",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "code",
+                                  "name"
+                                ],
+                                "type": [
+                                  "object",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "counterpart",
+                              "partyName",
+                              "partyAddress",
+                              "customer",
+                              "supplier"
+                            ],
+                            "type": "object"
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "currencyCode": {
+                            "example": "VND",
+                            "type": "string"
+                          },
+                          "destFund": {
+                            "additionalProperties": false,
+                            "description": "The receiving fund of a transfer; null on the other kinds",
+                            "properties": {
+                              "code": {
+                                "description": "The fund code; null when the key's owner cannot read that fund",
+                                "example": "TM-01",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "id": {
+                                "description": "Fund identifier (UUID)",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "The fund name; null when the key's owner cannot read that fund",
+                                "example": "Quỹ tiền mặt cửa hàng 1",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "name"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "fund": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "code": {
+                                "description": "The fund code; null when the key's owner cannot read that fund",
+                                "example": "TM-01",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "id": {
+                                "description": "Fund identifier (UUID)",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "The fund name; null when the key's owner cannot read that fund",
+                                "example": "Quỹ tiền mặt cửa hàng 1",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "id": {
+                            "description": "Voucher identifier (UUID)",
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "receipt",
+                              "disbursement",
+                              "transfer"
+                            ],
+                            "example": "receipt",
+                            "type": "string"
+                          },
+                          "state": {
+                            "enum": [
+                              "draft",
+                              "submitted",
+                              "rejected",
+                              "posted",
+                              "cancelled"
+                            ],
+                            "example": "posted",
+                            "type": "string"
+                          },
+                          "storeCodes": {
+                            "description": "Codes of the stores linked to the voucher's fund now, ascending. Not the stores linked when the voucher was recorded",
+                            "example": [
+                              "CH01"
+                            ],
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "transferReference": {
+                            "description": "The bank transaction code of the transfer. `null` on a cash fund or when not entered. It can change after posting",
+                            "example": "FT26123456789",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "kind",
+                          "state",
+                          "businessDate",
+                          "amount",
+                          "currencyCode",
+                          "fund",
+                          "destFund",
+                          "storeCodes",
+                          "category",
+                          "counterparty",
+                          "transferReference",
+                          "createdAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "pagination": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "page": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "pageSize": {
+                              "exclusiveMinimum": 0,
+                              "type": "integer"
+                            },
+                            "total": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "totalPages": {
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "page",
+                            "pageSize",
+                            "total",
+                            "totalPages"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "pagination"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Paginated list of vouchers"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request — an invalid query value or an inverted day range (E0001_VALIDATION)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List vouchers",
+        "tags": [
+          "Vouchers"
+        ]
+      }
+    },
+    "/api/vouchers/{code}": {
+      "get": {
+        "description": "Returns one voucher with every list field plus note, rejectionReason, the submittedAt, postedAt, rejectedAt and cancelledAt times, and its lines (each with its sales or purchase order code and amount). No attachments and no transition history. An unknown code, another tenant's code and a voucher the key's owner cannot read all return the same 404. Responses are never cached.",
+        "parameters": [
+          {
+            "description": "The voucher code. It never changes after creation",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "The voucher code. It never changes after creation",
+              "example": "PT-000123",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XTenantCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "amount": {
+                          "description": "The voucher amount, a decimal string, never a number",
+                          "example": "1500000",
+                          "type": "string"
+                        },
+                        "businessDate": {
+                          "description": "The instant the money moved, as the recorder set it",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "cancelledAt": {
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "category": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "description": "Category identifier (UUID)",
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "example": "Thu tiền hàng",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "code": {
+                          "description": "The per-tenant voucher code. It never changes: the path key",
+                          "example": "PT-000123",
+                          "type": "string"
+                        },
+                        "counterparty": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "counterpart": {
+                              "description": "The payer on a receipt, or the payee on a disbursement",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "customer": {
+                              "additionalProperties": false,
+                              "description": "The customer counterparty, from the posting snapshot once posted; null when the voucher has none",
+                              "properties": {
+                                "code": {
+                                  "example": "C-ACME-75",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "id": {
+                                  "description": "Customer identifier (UUID)",
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "example": "Nguyễn Thị Hoà",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "phone": {
+                                  "example": "84901234567",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "code",
+                                "name",
+                                "phone"
+                              ],
+                              "type": [
+                                "object",
+                                "null"
+                              ]
+                            },
+                            "partyAddress": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "partyName": {
+                              "description": "The person who paid or received the money",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "supplier": {
+                              "additionalProperties": false,
+                              "description": "The supplier counterparty, from the posting snapshot once posted; null when the voucher has none",
+                              "properties": {
+                                "code": {
+                                  "example": "S-0001",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "id": {
+                                  "description": "Supplier identifier (UUID)",
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "example": "Công ty Linh kiện Á Châu",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "code",
+                                "name"
+                              ],
+                              "type": [
+                                "object",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "counterpart",
+                            "partyName",
+                            "partyAddress",
+                            "customer",
+                            "supplier"
+                          ],
+                          "type": "object"
+                        },
+                        "createdAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "currencyCode": {
+                          "example": "VND",
+                          "type": "string"
+                        },
+                        "destFund": {
+                          "additionalProperties": false,
+                          "description": "The receiving fund of a transfer; null on the other kinds",
+                          "properties": {
+                            "code": {
+                              "description": "The fund code; null when the key's owner cannot read that fund",
+                              "example": "TM-01",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "id": {
+                              "description": "Fund identifier (UUID)",
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "description": "The fund name; null when the key's owner cannot read that fund",
+                              "example": "Quỹ tiền mặt cửa hàng 1",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "code",
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "fund": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "code": {
+                              "description": "The fund code; null when the key's owner cannot read that fund",
+                              "example": "TM-01",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "id": {
+                              "description": "Fund identifier (UUID)",
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "description": "The fund name; null when the key's owner cannot read that fund",
+                              "example": "Quỹ tiền mặt cửa hàng 1",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "code",
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        "id": {
+                          "description": "Voucher identifier (UUID)",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "receipt",
+                            "disbursement",
+                            "transfer"
+                          ],
+                          "example": "receipt",
+                          "type": "string"
+                        },
+                        "lines": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "amount": {
+                                "description": "The line amount, a decimal string",
+                                "example": "500000",
+                                "type": "string"
+                              },
+                              "id": {
+                                "description": "Line identifier (UUID)",
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "purchaseOrderCode": {
+                                "description": "The purchase order the line pays; null when it has none",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "salesOrderCode": {
+                                "description": "The sales order the line pays; null when it has none",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "salesOrderCode",
+                              "purchaseOrderCode",
+                              "amount"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "postedAt": {
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rejectedAt": {
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rejectionReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "enum": [
+                            "draft",
+                            "submitted",
+                            "rejected",
+                            "posted",
+                            "cancelled"
+                          ],
+                          "example": "posted",
+                          "type": "string"
+                        },
+                        "storeCodes": {
+                          "description": "Codes of the stores linked to the voucher's fund now, ascending. Not the stores linked when the voucher was recorded",
+                          "example": [
+                            "CH01"
+                          ],
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "submittedAt": {
+                          "format": "date-time",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "transferReference": {
+                          "description": "The bank transaction code of the transfer. `null` on a cash fund or when not entered. It can change after posting",
+                          "example": "FT26123456789",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "code",
+                        "kind",
+                        "state",
+                        "businessDate",
+                        "amount",
+                        "currencyCode",
+                        "fund",
+                        "destFund",
+                        "storeCodes",
+                        "category",
+                        "counterparty",
+                        "transferReference",
+                        "createdAt",
+                        "note",
+                        "rejectionReason",
+                        "submittedAt",
+                        "postedAt",
+                        "rejectedAt",
+                        "cancelledAt",
+                        "lines"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Voucher details"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized — missing, invalid, revoked, or expired API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found — the requested resource does not exist or is not accessible"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests — rate limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get voucher by code",
+        "tags": [
+          "Vouchers"
         ]
       }
     }

@@ -413,14 +413,14 @@ API keys are issued by Seli through the Seli platform UI. The CLI never creates 
 
 ### 5.3 Tenant handling per endpoint
 
-Each endpoint declares its own tenant requirement in `api/openapi.json` — the SDK encodes it per command. In the current spec (`info.version` 2026-10-21) **every operation requires the `X-Tenant-Code` header** (`components.parameters.XTenantCode`, `required: true`); none takes a tenant in the body. The CLI wraps three of the ten operations today:
+Each endpoint declares its own tenant requirement in `api/openapi.json` — the SDK encodes it per command. In the current spec (`info.version` 2026-12-19) **every operation requires the `X-Tenant-Code` header** (`components.parameters.XTenantCode`, `required: true`); none takes a tenant in the body. The CLI wraps every operation; [`docs/api-coverage-gaps.md`](api-coverage-gaps.md) holds the full list. For example:
 
 | Endpoint | Tenant location | Required? | CLI |
 |---|---|---|---|
 | `GET /api/health` | `X-Tenant-Code` header | **Required** | `seli health` |
 | `GET /api/members` | `X-Tenant-Code` header | **Required** | `seli members list` |
 | `GET /api/members/{id}` | `X-Tenant-Code` header | **Required** | `seli members get` |
-| `GET /api/members/{id}/permissions`, `GET /api/roles`, `GET /api/roles/{id}`, `GET /api/capabilities`, `GET /api/delivery/{code}`, `POST /api/delivery/{code}/label/100x150`, `POST /api/delivery/{code}/slip/a4` | `X-Tenant-Code` header | **Required** | not wrapped yet |
+| `GET /api/members/{id}/permissions`, `GET /api/roles`, `GET /api/roles/{id}`, `GET /api/capabilities`, `GET /api/delivery/{code}`, `POST /api/delivery/{code}/label/100x150`, `POST /api/delivery/{code}/slip/a4` | `X-Tenant-Code` header | **Required** | wrapped (plan 003) |
 
 `health` is not tenant-agnostic despite its name: it proves the key and the tenant resolve end to end. An earlier version of this document listed `GET /members` as tenant-optional; that was wrong. Consult `api/openapi.json` for the authoritative requirement of any endpoint.
 
@@ -442,7 +442,7 @@ Each endpoint declares its own tenant requirement in `api/openapi.json` — the 
 | `members list` | `GET /api/members` | GET |
 | `members get` | `GET /api/members/{id}` | GET |
 
-The spec declares seven more operations (member permissions, roles, capabilities, delivery); wrapping them is planned work (see `docs/plans/`). **This list is not the full Seli API surface** — the API is growing, and the SDK expands to cover new endpoints in subsequent releases. The authoritative, always-current list of endpoints, schemas, and query parameters lives in [`api/openapi.json`](./api/openapi.json) — refer to it rather than this table when in doubt.
+Later plans wrapped the rest of the spec: permissions, roles, capabilities, stores, orders and their comments, delivery, customers and vouchers (see `docs/plans/`). **This list is not the full Seli API surface** — the API is growing, and the SDK expands to cover new endpoints in subsequent releases. The authoritative, always-current list of endpoints, schemas, and query parameters lives in [`api/openapi.json`](./api/openapi.json) — refer to it rather than this table when in doubt.
 
 **Roadmap for additional endpoints:** as the Seli API exposes new resources (e.g. additional PCMS, WMS, or purchasing endpoints), corresponding commands are added to the SDK. Contributors are welcome to propose and implement new command bindings — see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
