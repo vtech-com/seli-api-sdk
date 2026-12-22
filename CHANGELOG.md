@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-22
+
 ### Added
 
 - `seli vouchers list` and `seli vouchers get <code>` read the 2026-12-19 API's receipts,
