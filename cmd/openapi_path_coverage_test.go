@@ -67,6 +67,13 @@ var implementedOps = map[string]string{
 	"GET /api/orders/{code}/comments":  "orders comments list",
 	"POST /api/orders/{code}/comments": "orders comments add",
 
+	"GET /api/customers":            "customers list",
+	"GET /api/customers/{id}":       "customers get",
+	"GET /api/customers/{id}/notes": "customers notes list",
+
+	"GET /api/vouchers":        "vouchers list",
+	"GET /api/vouchers/{code}": "vouchers get",
+
 	"GET /api/delivery/{code}":                "delivery get",
 	"POST /api/delivery/{code}/label/100x150": "delivery label",
 	"POST /api/delivery/{code}/slip/a4":       "delivery slip",

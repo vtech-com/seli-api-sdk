@@ -14,3 +14,4 @@ Status values: `not_started` → `in_progress` → `done` | `blocked`.
 | 004 | [Orders: invoice export](004-orders-invoice-export.md) | done | 2026-12-10 |
 | 005 | [Orders: issue day and goods state](005-orders-issue-day-and-goods.md) | done | 2026-12-16 |
 | 006 | [Order comments](006-order-comments.md) | done | 2026-12-17 |
+| 007 | [Customers and vouchers](007-customers-and-vouchers.md) | done | 2026-12-22 |

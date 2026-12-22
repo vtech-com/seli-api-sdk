@@ -217,6 +217,16 @@ seli stores members remove <storeId> <membershipId>   DELETE … (--yes)
 seli orders list                    GET /api/orders (--status repeatable, --store-id, --created-from,
                                     --created-to, --search, --page, --page-size, --all)
 seli orders get <code>              GET /api/orders/{code}
+seli orders comments list <code>    GET /api/orders/{code}/comments (--page, --page-size, --all)
+seli orders comments add <code>     POST /api/orders/{code}/comments (--body, --mention, --idempotency-key)
+
+seli customers list                 GET /api/customers (--search, --code, --phone, --status, --tag, and more)
+seli customers get <id>             GET /api/customers/{id} (UUID, not the customer code)
+seli customers notes list <id>      GET /api/customers/{id}/notes (--page, --page-size, --all)
+
+seli vouchers list                  GET /api/vouchers (--kind, --state repeatable, --fund-id, --store-id,
+                                    --category-id, --business-date-from, --business-date-to, --search)
+seli vouchers get <code>            GET /api/vouchers/{code}
 
 seli delivery get <code>            GET /api/delivery/{code}
 seli delivery label <code>          POST /api/delivery/{code}/label/100x150 (--extra-field, --qr-value)

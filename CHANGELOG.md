@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `seli vouchers list` and `seli vouchers get <code>` read the 2026-12-19 API's receipts,
+  disbursements and transfers (plan 007), filtered by kind, state, fund, store, category,
+  business day and voucher code.
+- `seli customers list`, `seli customers get <id>` and `seli customers notes list <id>` read
+  customers, their contacts, addresses, invoice details and notes (plan 007). **Known issue:**
+  on 2026-12-22 the API itself answered 500 (exit 1) to `customers list` whenever customers
+  matched, so these three commands are tested against the published spec only, not against live
+  records.
+- The new list commands refuse a filter flag with an empty value (exit 5) instead of dropping it
+  and listing everything.
+- The `seli-api` skill routes customer and voucher requests, with evals for a failing customer
+  list, voucher states, and an order's owner versus its seller.
+
+### Changed
+
+- `seli orders get` help covers the five participant relations (owner, sales, support, follower,
+  referrer) and the lines' manual-price fields (`manualPriceByMembershipId`, `manualPriceAt`,
+  `manualPriceReplaced`). The first participant is no longer always the seller.
+
 ## [0.5.0] — 2026-12-17
 
 ### Added

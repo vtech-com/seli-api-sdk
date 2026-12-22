@@ -65,6 +65,22 @@ type listMeta struct {
 	Pagination *Pagination `json:"pagination"`
 }
 
+// addAll sets a repeated parameter: ?key=a&key=b.
+func addAll(q url.Values, key string, values []string) {
+	for _, v := range values {
+		q.Add(key, v)
+	}
+}
+
+// setNonEmpty sets each parameter that has a value; an empty one means "omit".
+func setNonEmpty(q url.Values, params map[string]string) {
+	for k, v := range params {
+		if v != "" {
+			q.Set(k, v)
+		}
+	}
+}
+
 // withQuery appends q to path when it holds anything.
 func withQuery(path string, q url.Values) string {
 	if len(q) > 0 {

@@ -54,7 +54,10 @@ WHICH COMMANDS REQUIRE A TENANT
                 role-assignments create, role-assignments delete
                 stores list, stores members add, stores members update,
                   stores members remove
-                orders list, orders get
+                orders list, orders get, orders comments list,
+                  orders comments add
+                customers list, customers get, customers notes list
+                vouchers list, vouchers get
                 delivery get, delivery label, delivery slip
               — the API declares X-Tenant-Code as a required header on every
               operation it has today, health included. With no tenant resolved

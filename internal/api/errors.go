@@ -40,6 +40,8 @@ const (
 	StoresRequiresTenant          = true // stores list and stores members
 	OrdersRequiresTenant          = true
 	DeliveryRequiresTenant        = true
+	CustomersRequiresTenant       = true // customers list/get and customers notes
+	VouchersRequiresTenant        = true
 )
 
 // APIError is the one error type of this CLI: a failure the server returned, a

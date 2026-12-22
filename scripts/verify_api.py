@@ -64,6 +64,10 @@ HELP_SAMPLES = [
     ("/api/health", ["health"]),
     ("/api/members", ["members", "list"]),
     ("/api/members/{id}", ["members", "get"]),
+    ("/api/customers", ["customers", "list"]),
+    ("/api/customers/{id}", ["customers", "get"]),
+    ("/api/customers/{id}/notes", ["customers", "notes", "list"]),
+    ("/api/vouchers", ["vouchers", "list"]),
 ]
 
 # Commands that answer without the API. Their page can be checked by running
