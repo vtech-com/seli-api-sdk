@@ -66,7 +66,7 @@ func paramToFlagName(param string) string {
 // actually registered when the naming convention differs from toKebab.
 // Document the reason for each alias.
 var queryParamAliases = map[string]string{
-	// GET /api/orders: a one-letter --q says nothing on a help page or in an
+	// orders, customers and vouchers list: a one-letter --q says nothing on a help page or in an
 	// agent's command line; --search says what it does.
 	"q": "search",
 }

@@ -1,9 +1,12 @@
 {
-  "last_synced_commit": "015d26d",
-  "last_synced_at": "2026-12-17",
-  "spec_sha256": "5fbfd32fffe9eea587c0fd5562a5e40e17a1a763e332ee69781daa17fd254368",
+  "last_synced_commit": "5e12a94",
+  "last_synced_at": "2026-12-22",
+  "spec_sha256": "5e29982d22620f1522e13a92576beab84c4b15a74336ec97d22e17e832a3b557",
   "spec_paths": [
     "GET /api/capabilities",
+    "GET /api/customers",
+    "GET /api/customers/{id}",
+    "GET /api/customers/{id}/notes",
     "GET /api/delivery/{code}",
     "POST /api/delivery/{code}/label/100x150",
     "POST /api/delivery/{code}/slip/a4",
@@ -25,7 +28,9 @@
     "GET /api/stores",
     "POST /api/stores/{storeId}/members",
     "DELETE /api/stores/{storeId}/members/{membershipId}",
-    "PATCH /api/stores/{storeId}/members/{membershipId}"
+    "PATCH /api/stores/{storeId}/members/{membershipId}",
+    "GET /api/vouchers",
+    "GET /api/vouchers/{code}"
   ],
   "cli_commands": [
     "auth login",
@@ -35,6 +40,9 @@
     "config set",
     "config set-default-tenant",
     "config unset-default-tenant",
+    "customers get",
+    "customers list",
+    "customers notes list",
     "delivery get",
     "delivery label",
     "delivery slip",
@@ -57,7 +65,9 @@
     "stores members add",
     "stores members remove",
     "stores members update",
-    "version"
+    "version",
+    "vouchers get",
+    "vouchers list"
   ],
-  "notes": "Synced against the 2026-12-16 spec refresh (015d26d) and plan 006. Upstream change: GET/POST /api/orders/{code}/comments added; the waybill status description now says only awaiting_pickup means a pickup is ready. Edited the frontmatter (order comments and pickup-readiness trigger phrases), added replayed to meta.action in SKILL.md and cli-conventions.md, added the idempotent-retry write-safety rule, and evals 18-19. Earlier: plan 005 added evals 16-17; plan 004 evals 14-15; access.md, the --yes brake and evals 10-13 came from plan 003."
+  "notes": "Synced against the 2026-12-19 spec refresh (5e12a94) and plan 007: customers and vouchers groups added; order participants now carry five relations. Edited the frontmatter, corrected --query to --search and added the any-versus-all rule for repeated filters in cli-conventions.md, added evals 20-22. Not verified live: the customers commands, because GET /api/customers answered 500 on 2026-12-22. No domain reference was added: leaf help covers both groups. Earlier: plan 006 added evals 18-19; plan 005 evals 16-17; plan 004 evals 14-15; access.md, the --yes brake and evals 10-13 came from plan 003."
 }

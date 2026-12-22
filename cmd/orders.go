@@ -200,7 +200,7 @@ var ordersGetCmd = &cobra.Command{
 	Use:   "get <code>",
 	Short: "Get an order by code",
 	Long: `Get one order with its invoice snapshot, customer, destination, payment,
-lines, money, creator, credited members and goods state.
+lines, money, creator, participants and goods state.
 
 PURPOSE
   Call GET /api/orders/{code}. An unknown code, another tenant's code and an
@@ -221,15 +221,21 @@ OUTPUT
   missing price is null, never zero: do not read null as free. customer,
   destination, payment, lines, money and invoiceInfo are passed through
   exactly as the API sends them. Each line carries its VAT rate and
-  discount; money carries the VAT per rate group (groups, netTotal,
+  discount. On a line, manualPriceByMembershipId, manualPriceAt and
+  manualPriceReplaced say who set the current price by hand, when, and which
+  resolved price the first manual edit replaced; all three are null on a line
+  never priced by hand. money carries the VAT per rate group (groups, netTotal,
   vatTotal). noInvoice true means the buyer asked for no invoice;
   invoiceInfo null means the order holds no invoice snapshot.
 
   issuedAt is when the goods first left the warehouse; null until they do,
   and kept if the order is later put on hold or cancelled.
   createdBy is { membershipId, name }; null means a system or agent write,
-  not an unknown creator. participants lists the members credited with the
-  order (relation sales, then referrer); [] means nobody is credited.
+  not an unknown creator. participants lists the members who work on the
+  order, one relation each: owner (mainly responsible), sales (who sold it),
+  support, follower, referrer (who referred the buyer), in that order. Read
+  relation before naming anyone: the first entry is not always the seller.
+  [] means nobody is on it.
   goods is the goods state, passed through as the API sends it:
   passThrough (true when the goods do not leave through a warehouse; then
   requests, lines and outbounds are empty by design), allocationState,
@@ -256,7 +262,9 @@ OUTPUT
                            "recipientName": "…", "recipientPhone": "…" },
           "payment": { "status": "part_paid", "paid": "500000", "remaining": "750000.5",
                        "creditPaid": "0", "fundTypes": [ … ] },
-          "lines": [ { "lineId": "…", "name": "…", "quantity": 2, "unitPrice": "…", … } ],
+          "lines": [ { "lineId": "…", "name": "…", "quantity": 2, "unitPrice": "…",
+                       "priceSource": "manual", "manualPriceByMembershipId": "…",
+                       "manualPriceAt": "…", "manualPriceReplaced": "120000", … } ],
           "money": { "amount": "…", "lineValue": "…", "manualDiscount": "0",
                      "campaignDiscount": "0", "taxMode": "…", "priceBasis": "…",
                      "netTotal": "…", "vatTotal": "…", "total": "…",

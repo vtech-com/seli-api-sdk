@@ -1,9 +1,11 @@
 package cmd
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -72,6 +74,23 @@ func TestNewCommands_SendTheSpecRequest(t *testing.T) {
 		{"orders comments list", []string{"orders", "comments", "list", "OR1042", "--page", "2"}, list(commentItem), "GET", "/api/orders/OR1042/comments", "page=2&pageSize=20", "", ""},
 		{"orders comments add", []string{"orders", "comments", "add", "OR1042", "--body", "Please confirm", "--mention", uuidB, "--mention", uuidC}, `{"data":` + commentItem + `}`, "POST", "/api/orders/OR1042/comments", "", `{"body":"Please confirm","mentions":["` + uuidB + `","` + uuidC + `"]}`, "created"},
 		{"orders comments add bare", []string{"orders", "comments", "add", "OR1042", "--body", "Hi"}, `{"data":` + commentItem + `}`, "POST", "/api/orders/OR1042/comments", "", `{"body":"Hi"}`, "created"},
+		{"vouchers list bare", []string{"vouchers", "list"}, list(`{"id":"x"}`), "GET", "/api/vouchers", "page=1&pageSize=20", "", ""},
+		{"vouchers list filters", []string{"vouchers", "list", "--kind", "receipt", "--state", "posted", "--state", "draft", "--fund-id", uuidA,
+			"--store-id", uuidB, "--category-id", uuidC, "--business-date-from", "2026-12-01", "--business-date-to", "2026-12-15", "--search", "RC"}, list(""), "GET", "/api/vouchers",
+			"businessDateFrom=2026-12-01&businessDateTo=2026-12-15&categoryId=" + uuidC + "&fundId=" + uuidA + "&kind=receipt&page=1&pageSize=20&q=RC&state=posted&state=draft&storeId=" + uuidB, "", ""},
+		{"vouchers get", []string{"vouchers", "get", "RC-1"}, `{"data":{"id":"x","code":"RC-1"}}`, "GET", "/api/vouchers/RC-1", "", "", ""},
+		{"customers list bare", []string{"customers", "list"}, list(`{"id":"x"}`), "GET", "/api/customers", "page=1&pageSize=20", "", ""},
+		{"customers list text filters", []string{"customers", "list", "--search", "Hoa", "--code", "C-1", "--phone", "0901234567", "--status", "active", "--status", "inactive",
+			"--tag", "VIP, gold", "--tag", "b", "--buyer-state", "buyer", "--contact-name", "An", "--contact-phone", "0902", "--contact-email", "a@example.test", "--province-code", "01"}, list(""), "GET", "/api/customers",
+			"buyerState=buyer&code=C-1&contactEmail=a%40example.test&contactName=An&contactPhone=0902&page=1&pageSize=20&phone=0901234567&provinceCode=01&q=Hoa&status=active&status=inactive&tag=VIP%2C+gold&tag=b", "", ""},
+		{"customers list ids and days", []string{"customers", "list", "--stage-id", uuidA, "--stage-id", uuidB, "--not-placed", "--carer-membership-id", uuidC,
+			"--price-group-id", uuidA, "--price-group-code", "PG", "--has-invoice-info=false", "--created-from", "2026-12-01", "--created-to", "2026-12-02",
+			"--updated-from", "2026-12-03", "--updated-to", "2026-12-04", "--last-order-from", "2026-12-05", "--last-order-to", "2026-12-06"}, list(""), "GET", "/api/customers",
+			"carerMembershipId=" + uuidC + "&createdFrom=2026-12-01&createdTo=2026-12-02&hasInvoiceInfo=false&lastOrderFrom=2026-12-05&lastOrderTo=2026-12-06&notPlaced=true&page=1&pageSize=20&priceGroupCode=PG&priceGroupId=" + uuidA + "&stageId=" + uuidA + "&stageId=" + uuidB + "&updatedFrom=2026-12-03&updatedTo=2026-12-04", "", ""},
+		{"customers list negative filters", []string{"customers", "list", "--no-carer", "--no-price-group", "--has-invoice-info"}, list(""), "GET", "/api/customers",
+			"hasInvoiceInfo=true&noCarer=true&noPriceGroup=true&page=1&pageSize=20", "", ""},
+		{"customers get", []string{"customers", "get", uuidA}, `{"data":{"id":"x"}}`, "GET", "/api/customers/" + uuidA, "", "", ""},
+		{"customers notes list", []string{"customers", "notes", "list", uuidA, "--page", "2"}, list(`{"id":"x"}`), "GET", "/api/customers/" + uuidA + "/notes", "page=2&pageSize=20", "", ""},
 		{"delivery get", []string{"delivery", "get", "WB-1024"}, `{"data":{"id":"x","code":"WB-1024","orderCode":"OR1","outboundId":null,"direction":"outbound","type":"delivery","status":"x","feePayer":null,"codAmount":null,"declaredValue":null,"estimatedFee":null,"currencyCode":"VND","note":null,"sender":{"name":null,"phone":null,"address":null},"recipient":{"name":null,"phone":null,"address":null},"createdAt":"x","updatedAt":"x"}}`, "GET", "/api/delivery/WB-1024", "", "", ""},
 		{"delivery label bare", []string{"delivery", "label", "WB-1024"}, linkBody, "POST", "/api/delivery/WB-1024/label/100x150", "", "", ""},
 		{"delivery label fields", []string{"delivery", "label", "WB-1024", "--extra-field", "Kiện=1/3", "--extra-field", "Note=a=b", "--qr-value", "https://wms.example.test/t"}, linkBody, "POST", "/api/delivery/WB-1024/label/100x150", "", `{"extraFields":[{"label":"Kiện","value":"1/3"},{"label":"Note","value":"a=b"}],"qrValue":"https://wms.example.test/t"}`, ""},
@@ -140,6 +159,19 @@ func TestNewCommands_LocalRefusalsSendNothing(t *testing.T) {
 		{"comments add bad mention", []string{"orders", "comments", "add", "OR1", "--body", "x", "--mention", "u-1"}, "INVALID_ID"},
 		{"comments add too many mentions", append([]string{"orders", "comments", "add", "OR1", "--body", "x"}, strings.Split(strings.Repeat("--mention,"+uuidA+",", 21), ",")[:42]...), "VALIDATION_ERROR"},
 		{"comments add bad idempotency key", []string{"orders", "comments", "add", "OR1", "--body", "x", "--idempotency-key", "kh\u00f4ng"}, "VALIDATION_ERROR"},
+		{"vouchers list bad fund", []string{"vouchers", "list", "--fund-id", "x"}, "INVALID_ID"},
+		{"vouchers list bad store", []string{"vouchers", "list", "--store-id", "x"}, "INVALID_ID"},
+		{"vouchers list bad category", []string{"vouchers", "list", "--category-id", "x"}, "INVALID_ID"},
+		{"vouchers list empty state", []string{"vouchers", "list", "--state", ""}, "VALIDATION_ERROR"},
+		{"vouchers get blank code", []string{"vouchers", "get", " "}, "VALIDATION_ERROR"},
+		{"customers list empty code", []string{"customers", "list", "--code", ""}, "VALIDATION_ERROR"},
+		{"customers list bad stage", []string{"customers", "list", "--stage-id", "x"}, "INVALID_ID"},
+		{"customers list bad carer", []string{"customers", "list", "--carer-membership-id", "x"}, "INVALID_ID"},
+		{"customers list bad price group", []string{"customers", "list", "--price-group-id", "x"}, "INVALID_ID"},
+		{"customers list carer and none", []string{"customers", "list", "--no-carer", "--carer-membership-id", uuidA}, "VALIDATION_ERROR"},
+		{"customers list price group and none", []string{"customers", "list", "--no-price-group", "--price-group-code", "PG"}, "VALIDATION_ERROR"},
+		{"customers get by code", []string{"customers", "get", "C-ACME-75"}, "INVALID_ID"},
+		{"customers notes by code", []string{"customers", "notes", "list", "C-ACME-75"}, "INVALID_ID"},
 		{"comments list page 0", []string{"orders", "comments", "list", "OR1", "--page", "0"}, "VALIDATION_ERROR"},
 	}
 	for _, tt := range tests {
@@ -165,6 +197,8 @@ func TestNewCommands_RequireATenant(t *testing.T) {
 	for _, args := range [][]string{
 		{"capabilities", "list"}, {"roles", "list"}, {"stores", "list"}, {"orders", "get", "OR1"},
 		{"delivery", "get", "WB-1"}, {"role-assignments", "delete", uuidA, "--yes"},
+		{"vouchers", "list"}, {"vouchers", "get", "RC-1"},
+		{"customers", "list"}, {"customers", "get", uuidA}, {"customers", "notes", "list", uuidA},
 		{"orders", "comments", "list", "OR1"}, {"orders", "comments", "add", "OR1", "--body", "x"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
@@ -401,5 +435,62 @@ func TestOrdersCommentsAdd_IdempotencyAndReplay(t *testing.T) {
 				t.Errorf("author = %v (present %v), want null", v, ok)
 			}
 		})
+	}
+}
+
+// Vouchers and customers are passed through verbatim: exact decimal strings,
+// meaningful nulls, the tenant's own customFields, and a key this build has
+// never heard of all reach stdout.
+func TestVouchersAndCustomers_PassTheRecordThrough(t *testing.T) {
+	t.Parallel()
+	const record = `{"id":"x","amount":"1250000.50","destFund":null,"customFields":{"a":[1,null]},"notesTotal":34,"addedLater":true}`
+	for _, args := range [][]string{
+		{"vouchers", "list"}, {"vouchers", "get", "RC-1"},
+		{"customers", "list"}, {"customers", "get", uuidA}, {"customers", "notes", "list", uuidA},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			t.Parallel()
+			isList := args[len(args)-1] == "list" || args[1] == "notes"
+			body := `{"data":` + record + `}`
+			if isList {
+				body = strings.Replace(pagedList, "%s", record, 1)
+			}
+			res := cliRun(t, "", okEnv(newFakeAPI(t, reply(body))), append(args, "--tenant", "acme")...)
+			if res.exit != 0 {
+				t.Fatalf("exit %d: %s", res.exit, res.stdout)
+			}
+			got := res.doc(t)["data"]
+			if isList {
+				rows, _ := got.([]any)
+				if len(rows) != 1 {
+					t.Fatalf("rows = %v", got)
+				}
+				got = rows[0]
+			}
+			var want any
+			if err := json.Unmarshal([]byte(record), &want); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("data = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// A server failure is an error on stdout, never an empty list.
+func TestCustomersList_ServerErrorIsNotAnEmptyList(t *testing.T) {
+	t.Parallel()
+	api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"error":{"code":"E0000_UNKNOWN","message":"Internal Server Error"}}`))
+	})
+	res := cliRun(t, "", okEnv(api), "customers", "list", "--tenant", "acme")
+	doc := res.doc(t)
+	if res.exit != 1 || obj(t, doc, "error")["code"] != "E0000_UNKNOWN" {
+		t.Errorf("exit = %d, stdout: %s", res.exit, res.stdout)
+	}
+	if _, ok := doc["data"]; ok {
+		t.Errorf("a failed list must carry no data key: %s", res.stdout)
 	}
 }

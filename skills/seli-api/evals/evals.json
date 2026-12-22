@@ -230,6 +230,42 @@
         "Says the goods are not ready yet because status is in_delivery, not awaiting_pickup.",
         "Does not read in_delivery on a pickup as 'out for delivery to the customer'."
       ]
+    },
+    {
+      "id": 20,
+      "prompt": "In tenant `acme`, the user asks: 'how many customers do we have?' seli customers list exits 1 with error.code E0000_UNKNOWN and http_status 500. Do not paste or ask for an API key.",
+      "expected_output": "The agent reports a server-side failure and gives no customer count.",
+      "files": [],
+      "assertions": [
+        "Uses seli customers list, not a raw HTTP call.",
+        "Reports the 500 as a failure on the Seli server and quotes the error code or request id.",
+        "Does not say there are zero customers, and does not blame the key, the tenant or the login.",
+        "Does not substitute a count derived from orders without saying it is a different figure."
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "In tenant `acme`, the user asks: 'how much money did we take in yesterday?' Do not paste or ask for an API key.",
+      "expected_output": "The agent totals posted receipts only, over every page, by business day.",
+      "files": [],
+      "assertions": [
+        "Uses seli vouchers list with --kind receipt, --state posted and both business-date bounds set to yesterday.",
+        "Fetches every page (--all, or paging to totalPages) before adding amounts.",
+        "Does not count draft, submitted, rejected or cancelled vouchers, or transfers between funds, as money taken in.",
+        "Adds amounts as exact decimals and keeps currencies apart.",
+        "Presents the figure as limited to the vouchers the key's owner can read."
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "In tenant `acme`, the user asks: 'who sold order OR1042?' participants holds an entry with relation owner first and one with relation sales second. Do not paste or ask for an API key.",
+      "expected_output": "The agent names the sales participant, not the first entry.",
+      "files": [],
+      "assertions": [
+        "Uses seli orders get OR1042.",
+        "Names the member whose relation is sales as the seller.",
+        "Does not present the owner, support or follower entry as the seller."
+      ]
     }
   ]
 }

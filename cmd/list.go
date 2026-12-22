@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/vtech-com/seli-api-sdk/internal/api"
 	"github.com/vtech-com/seli-api-sdk/internal/output"
 )
@@ -62,6 +63,24 @@ func (f *listFlags) params(cmd *cobra.Command) api.PageParams {
 		size = limit
 	}
 	return api.PageParams{Page: f.page, PageSize: size}
+}
+
+// requireFilterValues refuses a filter flag that was passed an empty value. The
+// client omits an empty parameter, so --code "$UNSET" would otherwise list
+// every record and look like an answer to the filter.
+func requireFilterValues(cmd *cobra.Command) {
+	cmd.Flags().Visit(func(f *pflag.Flag) {
+		if cmd.InheritedFlags().Lookup(f.Name) != nil {
+			return // a global such as --tenant has its own rules
+		}
+		values := []string{f.Value.String()}
+		if s, ok := f.Value.(pflag.SliceValue); ok {
+			values = s.GetSlice()
+		}
+		for _, v := range values {
+			requireNonEmpty("--"+f.Name, v)
+		}
+	})
 }
 
 // tenantClient builds the client and resolves the tenant, failing locally when
